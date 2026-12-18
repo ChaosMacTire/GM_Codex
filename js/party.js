@@ -217,7 +217,7 @@ window.updateCharacterRank = async (characterId, newRank) => {
 
         const { error } = await supabaseClient
             .from('party')
-            .update({ guild_rank: newRank })
+            .update({ guild_rank: newRank, updated_at: new Date().toISOString() })
             .eq('id', characterId);
 
         if (error) throw error;
@@ -235,7 +235,13 @@ window.updateCharCurrency = async (entityId, coinType, val) => {
         char.currency = { pp: 0, gp: 0, sp: 0, cp: 0 };
     }
     char.currency[coinType] = Math.max(0, parseInt(val) || 0);
-    await saveParty();
+
+    const { error } = await supabaseClient
+        .from('party')
+        .update({ currency: char.currency, updated_at: new Date().toISOString() })
+        .eq('id', char.id);
+
+    if (error) console.error('Error updating currency:', error);
 };
 
 const createField = (char, index, label, key, span, type = 'text', alwaysEditable = false) => {
@@ -340,7 +346,7 @@ function renderParty() {
                     <div style="display: flex; align-items: center; gap: 4px; background: rgba(184,152,85,0.1); padding: 2px 6px; border: 1px solid #b89855; border-radius: 3px;">
                         <span style="font-size: 0.65rem; font-weight: bold; color: #5a0f0f;">Rank:</span>
                         <select onchange="window.updateCharacterRank('${char.id}', this.value)" style="font-size: 0.75rem; background: #fffbf0; border: none; cursor: pointer; font-weight: bold; color: #5a0f0f;">
-                            ${availableRanks.map(r => `<option value="${r}" ${(char.guildRank || 'F') === r ? 'selected' : ''}>${r}</option>`).join('')}
+                            ${availableRanks.map(r => `<option value="${r}" ${(char.guildRank \vert{}\vert{} 'F') === r ? 'selected' : ''}>${r}</option>`).join('')}
                         </select>
                     </div>
                     ${toggleButton}

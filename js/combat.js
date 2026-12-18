@@ -65,6 +65,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         loadAllyData(),
         loadPartyData() // Fetch players from Supabase
     ]);
+
+    // Re-hydrate player name, max HP, AC, and current HP from Supabase partyData
+    hydratePartyCombatants();
+
     initEntityForms();
     drawTracker();
     updateTurnDisplay();
@@ -99,6 +103,37 @@ async function loadPartyData() {
         partyData = [];
         return [];
     }
+}
+
+function hydratePartyCombatants() {
+    if (!Array.isArray(tState.combatants) || partyData.length === 0) return;
+
+    let changed = false;
+    tState.combatants.forEach(c => {
+        if (c.type !== 'player') return;
+
+        const row = partyData.find(p =>
+            (c.partyId && String(p.id) === String(c.partyId)) ||
+            ((p.character_name || p.name) === c.name)
+        );
+        if (!row) return;
+
+        c.partyId = row.id;
+        const freshName = row.character_name || row.name || c.name;
+        const freshMaxHp = row.max_hp ?? c.maxhp;
+        const freshAc = row.ac ?? c.ac;
+        const freshHp = row.current_hp ?? c.hp;
+
+        if (c.name !== freshName || c.maxhp !== freshMaxHp || c.ac !== freshAc || c.hp !== freshHp) {
+            c.name = freshName;
+            c.maxhp = freshMaxHp;
+            c.ac = freshAc;
+            c.hp = Math.max(0, Math.min(freshMaxHp, freshHp));
+            changed = true;
+        }
+    });
+
+    if (changed) save();
 }
 
 async function loadAllyData() {
@@ -236,7 +271,11 @@ function addCombatant(type) {
     const initInput = document.getElementById(type + '-init');
     const initValue = initInput ? parseInt(initInput.value) : 0;
 
-    const existing = tState.combatants.find(c => c.name === name && c.type === type);
+    const existing = tState.combatants.find(c =>
+        type === 'player'
+            ? (c.type === 'player' && (String(c.partyId) === String(d.id) || c.name === name))
+            : (c.name === name && c.type === type)
+    );
     if (existing) {
         alert(`${name} is already in combat!`);
         return;
@@ -244,6 +283,7 @@ function addCombatant(type) {
 
     tState.combatants.push({
         id: Date.now() + Math.random(),
+        partyId: type === 'player' ? d.id : undefined,
         name: name,
         hp: hp,
         maxhp: maxhp,
@@ -341,9 +381,13 @@ async function syncData(c) {
 
     if (c.type === 'player') {
         try {
-            const pIndex = partyData.findIndex(x => (x.character_name || x.name) === c.name);
+            const pIndex = partyData.findIndex(x =>
+                (c.partyId && String(x.id) === String(c.partyId)) ||
+                ((x.character_name || x.name) === c.name)
+            );
             if (pIndex > -1) {
                 const p = partyData[pIndex];
+                c.partyId = p.id;
                 const { error } = await supabase
                     .from('party')
                     .update({ current_hp: c.hp })
