@@ -1,77 +1,251 @@
 /**
- * Guild Roster Logic (Supabase Version)
+ * Guild Roster Logic (Multi-Guild & Manual Ranking)
  */
 import { supabaseClient as supabase } from '../supabaseClient.js';
 
-const INTERNAL_RANKS = [
-    { id: "F", level: 1, display: "F" }, { id: "E", level: 4, display: "E" },
-    { id: "D", level: 7, display: "D" }, { id: "C", level: 10, display: "C" },
-    { id: "B", level: 13, display: "B" }, { id: "A", level: 16, display: "A" },
-    { id: "S", level: 19, display: "S" }, { id: "SS", level: 20, display: "SS" }
+const DEFAULT_GUILDS = [
+    {
+        id: 'adventurers',
+        name: "Adventurers' Guild",
+        ranks: ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS'],
+        isPrimary: true
+    }
 ];
+
+let guilds = [];
+let selectedGuildId = 'adventurers';
+let memberGuildRanks = {}; // { [guildId]: { [rosterId]: rankString } }
 
 let roster = [];
 let selectedId = null;
 let partyMembers = [];
-let activeCampaignId = null; // Track active campaign context
+let activeCampaignId = null;
+
+function getGuildsKey() {
+    return `gm_guilds_${activeCampaignId || 'default'}`;
+}
+
+function getMemberRanksKey() {
+    return `gm_roster_guild_ranks_${activeCampaignId || 'default'}`;
+}
+
+function loadGuildConfig() {
+    try {
+        const storedGuilds = JSON.parse(localStorage.getItem(getGuildsKey()) || 'null');
+        guilds = Array.isArray(storedGuilds) && storedGuilds.length > 0 ? storedGuilds : [...DEFAULT_GUILDS];
+    } catch {
+        guilds = [...DEFAULT_GUILDS];
+    }
+
+    if (!guilds.some(g => g.id === selectedGuildId)) {
+        selectedGuildId = guilds[0].id;
+    }
+
+    try {
+        const storedRanks = JSON.parse(localStorage.getItem(getMemberRanksKey()) || '{}');
+        memberGuildRanks = storedRanks && typeof storedRanks === 'object' ? storedRanks : {};
+    } catch {
+        memberGuildRanks = {};
+    }
+}
+
+function saveGuildConfig() {
+    localStorage.setItem(getGuildsKey(), JSON.stringify(guilds));
+    localStorage.setItem(getMemberRanksKey(), JSON.stringify(memberGuildRanks));
+}
+
+function getActiveGuild() {
+    return guilds.find(g => g.id === selectedGuildId) || guilds[0];
+}
+
+function getMemberRank(adv, guild) {
+    if (!guild || !guild.ranks || guild.ranks.length === 0) return 'Unranked';
+    const guildMap = memberGuildRanks[guild.id] || {};
+    const savedRank = guildMap[adv.id];
+    if (savedRank && guild.ranks.includes(savedRank)) return savedRank;
+    if (guild.isPrimary && adv.guild_rank && guild.ranks.includes(adv.guild_rank)) return adv.guild_rank;
+    return guild.ranks[0];
+}
+
+async function setMemberRank(advId, guildId, newRank) {
+    const guild = guilds.find(g => g.id === guildId);
+    if (!guild || !guild.ranks.includes(newRank)) return;
+
+    if (!memberGuildRanks[guildId]) memberGuildRanks[guildId] = {};
+    memberGuildRanks[guildId][advId] = newRank;
+    saveGuildConfig();
+
+    const adv = roster.find(r => String(r.id) === String(advId));
+    if (guild.isPrimary) {
+        const { error } = await supabase
+            .from('roster')
+            .update({ guild_rank: newRank, updated_at: new Date().toISOString() })
+            .eq('id', advId);
+        if (error) {
+            console.error('Failed to sync primary guild rank:', error);
+        } else if (adv) {
+            adv.guild_rank = newRank;
+        }
+    }
+
+    window.render();
+}
+
+window.promoteMember = async function(advId, guildId, event) {
+    if (event) event.stopPropagation();
+    const guild = guilds.find(g => g.id === guildId) || getActiveGuild();
+    const adv = roster.find(r => String(r.id) === String(advId));
+    if (!guild || !adv) return;
+
+    const currentRank = getMemberRank(adv, guild);
+    const idx = guild.ranks.indexOf(currentRank);
+    if (idx === -1 || idx >= guild.ranks.length - 1) return;
+
+    await setMemberRank(adv.id, guild.id, guild.ranks[idx + 1]);
+};
+
+window.demoteMember = async function(advId, guildId, event) {
+    if (event) event.stopPropagation();
+    const guild = guilds.find(g => g.id === guildId) || getActiveGuild();
+    const adv = roster.find(r => String(r.id) === String(advId));
+    if (!guild || !adv) return;
+
+    const currentRank = getMemberRank(adv, guild);
+    const idx = guild.ranks.indexOf(currentRank);
+    if (idx <= 0) return;
+
+    await setMemberRank(adv.id, guild.id, guild.ranks[idx - 1]);
+};
+
+window.selectGuild = function(guildId) {
+    selectedGuildId = guildId;
+    window.render();
+};
+
+window.openGuildModal = function(guildId = null) {
+    const modal = document.getElementById('guildModal');
+    const titleEl = document.getElementById('guildModalTitle');
+    const idEl = document.getElementById('guild-edit-id');
+    const nameEl = document.getElementById('guild-name-input');
+    const ranksEl = document.getElementById('guild-ranks-input');
+    if (!modal) return;
+
+    const existing = guildId ? guilds.find(g => g.id === guildId) : null;
+    titleEl.textContent = existing ? 'Edit Guild Ranks' : 'Create Guild';
+    idEl.value = existing ? existing.id : '';
+    nameEl.value = existing ? existing.name : '';
+    ranksEl.value = existing ? existing.ranks.join(', ') : '';
+
+    modal.classList.add('active');
+    modal.style.display = 'flex';
+};
+
+window.closeGuildModal = function() {
+    const modal = document.getElementById('guildModal');
+    if (modal) {
+        modal.classList.remove('active');
+        modal.style.display = 'none';
+    }
+};
+
+window.saveGuild = function() {
+    const id = document.getElementById('guild-edit-id').value.trim();
+    const name = document.getElementById('guild-name-input').value.trim();
+    const rawRanks = document.getElementById('guild-ranks-input').value;
+
+    if (!name) {
+        alert('Please enter a guild name.');
+        return;
+    }
+
+    const ranks = rawRanks.split(',').map(r => r.trim()).filter(Boolean);
+    if (ranks.length < 2) {
+        alert('Please enter at least 2 ranks separated by commas.');
+        return;
+    }
+
+    if (id) {
+        const existing = guilds.find(g => g.id === id);
+        if (existing) {
+            existing.name = name;
+            existing.ranks = ranks;
+        }
+    } else {
+        const newId = 'guild_' + Date.now();
+        guilds.push({ id: newId, name, ranks, isPrimary: false });
+        selectedGuildId = newId;
+    }
+
+    saveGuildConfig();
+    window.closeGuildModal();
+    window.render();
+};
+
+window.deleteGuild = function(guildId) {
+    const guild = guilds.find(g => g.id === guildId);
+    if (!guild) return;
+    if (guild.isPrimary || guilds.length <= 1) {
+        alert('Cannot delete the primary guild.');
+        return;
+    }
+    if (!confirm(`Delete "${guild.name}" and its custom rank assignments?`)) return;
+
+    guilds = guilds.filter(g => g.id !== guildId);
+    delete memberGuildRanks[guildId];
+    selectedGuildId = guilds[0].id;
+    saveGuildConfig();
+    window.render();
+};
 
 async function loadRoster() {
     try {
-        activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        activeCampaignId = localStorage.getItem('gm_active_campaign_id') || sessionStorage.getItem('active_campaign_id');
         if (!activeCampaignId) {
-            console.warn('No active campaign selected.');
             roster = [];
             partyMembers = [];
             render();
             return;
         }
 
-        // Load roster scoped to the active campaign ID
-        let rosterQuery = supabase.from('roster').select('*');
-        if (activeCampaignId) {
-            rosterQuery = rosterQuery.eq('campaign_id', activeCampaignId);
-        }
-        const { data: rosterData, error: rosterError } = await rosterQuery;
-        
+        loadGuildConfig();
+
+        const { data: rosterData, error: rosterError } = await supabase
+            .from('roster')
+            .select('*')
+            .eq('campaign_id', activeCampaignId);
         if (rosterError) throw rosterError;
-        
-        // Load party data to get character details scoped to active campaign
-        let partyQuery = supabase.from('party').select('id, character_name, class, current_xp, level, campaign_id');
-        if (activeCampaignId) {
-            partyQuery = partyQuery.eq('campaign_id', activeCampaignId);
-        }
-        const { data: partyData, error: partyError } = await partyQuery;
-        
+
+        const { data: partyData, error: partyError } = await supabase
+            .from('party')
+            .select('id, character_name, class, current_xp, level, campaign_id')
+            .eq('campaign_id', activeCampaignId);
         if (partyError) throw partyError;
-        
-        // Store party members for the import dropdown
+
         partyMembers = partyData || [];
-        
-        // Merge roster with party data
+
         roster = (rosterData || []).map(rosterItem => {
             const partyMatch = partyMembers.find(p => String(p.id) === String(rosterItem.party_id));
             return {
                 ...rosterItem,
                 party: partyMatch || null,
-                // Derive name and class from party data if linked
-                name: partyMatch ? partyMatch.character_name : `Adventurer ${rosterItem.id}`,
-                cls: partyMatch ? partyMatch.class : 'Unknown',
-                level: partyMatch ? partyMatch.level : 1,
+                name: partyMatch ? partyMatch.character_name : (rosterItem.name || `Adventurer ${rosterItem.id}`),
+                cls: partyMatch ? partyMatch.class : (rosterItem.cls || 'Unknown'),
+                level: partyMatch ? partyMatch.level : (rosterItem.level || 1),
                 xp: partyMatch ? partyMatch.current_xp : 0
             };
         });
-        
-        console.log("Roster loaded:", roster);
-        console.log("Party members loaded:", partyMembers);
+
         render();
     } catch (error) {
         console.error("Error loading roster:", error);
     }
 }
 
-function calculateLevel(xp) { 
+function calculateLevel(xp) {
     const XP_THRESHOLDS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
-    for (let i = XP_THRESHOLDS.length - 1; i >= 0; i--) { if (xp >= XP_THRESHOLDS[i]) return i + 1; }
+    for (let i = XP_THRESHOLDS.length - 1; i >= 0; i--) {
+        if (xp >= XP_THRESHOLDS[i]) return i + 1;
+    }
     return 1;
 }
 
@@ -90,16 +264,15 @@ window.goBack = function() {
 window.handlePartyImport = function() {
     const select = document.getElementById('import-party');
     const selectedPartyId = select.value;
-    
+
     if (!selectedPartyId) {
-        // Clear form
         document.getElementById('adv-name').value = '';
         document.getElementById('adv-class').value = '';
         document.getElementById('adv-level').value = '1';
         document.getElementById('adv-party-id').value = '';
         return;
     }
-    
+
     const partyMember = partyMembers.find(p => String(p.id) === String(selectedPartyId));
     if (partyMember) {
         document.getElementById('adv-name').value = partyMember.character_name || '';
@@ -109,134 +282,141 @@ window.handlePartyImport = function() {
     }
 };
 
-window.pushExamToQuestBoard = async function(id, rankName) {
-    activeCampaignId = sessionStorage.getItem('active_campaign_id');
-    let adv = roster.find(r => r.id === id);
-    const { error } = await supabase.from('quests').insert([{
-        campaign_id: activeCampaignId || null,
-        title: `Promotion Exam: Rank ${rankName}`,
-        template_type: 'Promotion Exam',
-        description: `Evaluation required for ${adv.name} to advance to Rank ${rankName}.`,
-        status: 'available',
-        rewards: JSON.stringify({}),
-        assigned_roster_ids: [id]
-    }]);
-    if (!error) alert(`Promotion Exam pushed to Quest Board.`);
-};
-
-window.passRankExam = async function(id) {
-    let adv = roster.find(r => r.id === id);
-    const currentRankIdx = INTERNAL_RANKS.findIndex(r => r.display === adv.guild_rank);
-    if (currentRankIdx !== -1 && currentRankIdx < INTERNAL_RANKS.length - 1) {
-        const nextRank = INTERNAL_RANKS[currentRankIdx + 1].display;
-        const { error } = await supabase
-            .from('roster')
-            .update({ guild_rank: nextRank })
-            .eq('id', id);
-        if (!error) await loadRoster();
-    }
-};
-
 window.render = async function() {
     const appRoot = document.getElementById('app-root');
     if (!appRoot) return;
 
     if (selectedId) {
-        appRoot.innerHTML = await renderDetailView();
+        appRoot.innerHTML = renderDetailView();
     } else {
         appRoot.innerHTML = renderListView();
-        
-        // Use a delegate listener on the container
         const grid = document.getElementById('roster-grid-container');
         if (grid) {
             grid.addEventListener('click', (e) => {
-			const card = e.target.closest('.roster-card');
-			if (card) {
-			// Cast to Number to match your database IDs
-			selectedId = Number(card.getAttribute('data-id')); 
-			window.render();
-			}
-		});
+                if (e.target.closest('button')) return;
+                const card = e.target.closest('.roster-card');
+                if (card) {
+                    selectedId = Number(card.getAttribute('data-id'));
+                    window.render();
+                }
+            });
         }
     }
 };
 
 function renderBadge(rank, sizeClass) {
-    const c = { 
-        "F": {bg:"#e6e6e6", border:"#999", text:"#555"}, 
-        "E": {bg:"#e8f0e8", border:"#8fbc8f", text:"#2d3b2d"}, 
-        "D": {bg:"#e6f2f8", border:"#87ceeb", text:"#1a4a5e"}, 
-        "C": {bg:"#f8e6e6", border:"#cd5c5c", text:"#8b0000"}, 
-        "B": {bg:"#f0e6f2", border:"#b39eb5", text:"#4a3b52"}, 
-        "A": {bg:"#fdf8e6", border:"#daa520", text:"#855700"}, 
-        "S": {bg:"#ffebe6", border:"#ff4500", text:"#8b0000"}, 
-        "SS":{bg:"#222", border:"#000", text:"#ffd700"} 
-    }[rank] || {bg:"#eee", border:"#ccc", text:"#000"};
+    const c = {
+        "F": { bg: "#e6e6e6", border: "#999", text: "#555" },
+        "E": { bg: "#e8f0e8", border: "#8fbc8f", text: "#2d3b2d" },
+        "D": { bg: "#e6f2f8", border: "#87ceeb", text: "#1a4a5e" },
+        "C": { bg: "#f8e6e6", border: "#cd5c5c", text: "#8b0000" },
+        "B": { bg: "#f0e6f2", border: "#b39eb5", text: "#4a3b52" },
+        "A": { bg: "#fdf8e6", border: "#daa520", text: "#855700" },
+        "S": { bg: "#ffebe6", border: "#ff4500", text: "#8b0000" },
+        "SS": { bg: "#222", border: "#000", text: "#ffd700" }
+    }[rank] || { bg: "#f4ebd0", border: "#b89855", text: "#5a0f0f" };
     return `<div class="rank-badge ${sizeClass}" style="background-color:${c.bg}; border-color:${c.border}; color:${c.text};">${rank}</div>`;
 }
 
-async function renderDetailView() {
-    let adv = roster.find(r => r.id === selectedId);
+function renderGuildTabs() {
+    const activeGuild = getActiveGuild();
+    return `
+        <div class="guild-tabs">
+            ${guilds.map(g => `
+                <button type="button" class="guild-tab ${g.id === activeGuild.id ? 'active' : ''}" onclick="window.selectGuild('${g.id}')">
+                    ${g.name}
+                </button>
+            `).join('')}
+            <button type="button" class="btn btn-sm" onclick="window.openGuildModal()">+ New Guild</button>
+            <button type="button" class="btn btn-sm btn-outline" onclick="window.openGuildModal('${activeGuild.id}')">Edit Ranks</button>
+            ${!activeGuild.isPrimary ? `<button type="button" class="btn btn-sm btn-demote" onclick="window.deleteGuild('${activeGuild.id}')">Delete Guild</button>` : ''}
+        </div>
+        <div class="guild-rank-track">
+            <strong>${activeGuild.name} Ranks:</strong> ${activeGuild.ranks.join(' → ')}
+        </div>
+    `;
+}
+
+function renderDetailView() {
+    const adv = roster.find(r => r.id === selectedId);
     if (!adv) return '<p>Adventurer not found.</p>';
-    
-    let level = getSyncedLevel(adv);
-    let xp = adv.party ? parseInt(adv.party.current_xp) : 0;
-    
-    // 1. Define your specific promotion requirements
-    const PROMO_THRESHOLDS = {
-        "F": 2700, "E": 23000, "D": 64000, "C": 120000, "B": 195000, "A": 305000, "S": 355000
-    };
 
-    // 2. Calculate progress toward the NEXT rank
-    const currentRank = adv.guild_rank || 'F';
-    const targetXP = PROMO_THRESHOLDS[currentRank] || 355000;
-    
-    // Progress = (current XP / target XP) * 100
-    let progress = Math.max(0, Math.min(100, (xp / targetXP) * 100));
-    let barColor = progress > 50 ? '#228b22' : '#b89855';
+    const level = getSyncedLevel(adv);
+    const activeGuild = getActiveGuild();
+    const activeRank = getMemberRank(adv, activeGuild);
 
-    const currentRankIdx = INTERNAL_RANKS.findIndex(r => r.display === adv.guild_rank);
-    const nextRankObj = INTERNAL_RANKS[currentRankIdx + 1];
+    const guildRows = guilds.map(g => {
+        const rank = getMemberRank(adv, g);
+        const idx = g.ranks.indexOf(rank);
+        const canDemote = idx > 0;
+        const canPromote = idx >= 0 && idx < g.ranks.length - 1;
+        return `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:12px; background:#fffbf0; border:1px solid #d3c4a9; border-radius:4px; margin-bottom:10px;">
+                <div>
+                    <div style="font-weight:bold; color:#5a0f0f;">${g.name}</div>
+                    <div style="font-size:0.85rem; color:#666;">Current Rank: <strong>${rank}</strong> (${idx + 1}/${g.ranks.length})</div>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-sm btn-demote" ${!canDemote ? 'disabled' : ''} onclick="window.demoteMember('${adv.id}', '${g.id}', event)">− Demote</button>
+                    <button class="btn btn-sm btn-promote" ${!canPromote ? 'disabled' : ''} onclick="window.promoteMember('${adv.id}', '${g.id}', event)">+ Promote</button>
+                </div>
+            </div>
+        `;
+    }).join('');
 
     return `
         <div class="roster-header">
-            <button onclick="window.goBack()">← Back</button>
-            <button onclick="window.removeAdventurer('${adv.id}')">Delete</button>
+            <button class="btn btn-outline" onclick="window.goBack()">← Back</button>
+            <button class="btn btn-demote" onclick="window.removeAdventurer('${adv.id}')">Delete</button>
         </div>
-        
+
         <div style="text-align: center; padding: 20px;">
-            ${renderBadge(adv.guild_rank || 'F', 'badge-xl')}
+            ${renderBadge(activeRank, 'badge-xl')}
             <h2 style="margin: 10px 0 0 0;">${adv.name}</h2>
             <div style="color: #555;">${adv.cls || 'Unknown'} · Level ${level}</div>
         </div>
 
-        <div style="margin-top: 20px;">
-            <div style="margin-bottom: 5px; font-weight: bold;">
-                Promotion to Rank ${nextRankObj ? nextRankObj.display : 'Max'}
-            </div>
-            <div class="progress-bg">
-                <div class="progress-fill" style="width: ${progress}%; background-color: ${barColor};"></div>
-            </div>
-            <div style="font-size: 0.8rem; color: #887855; margin-top: 5px;">
-                Current XP: ${xp} / Target: ${targetXP}
-            </div>
+        <div style="max-width: 600px; margin: 20px auto 0 auto;">
+            <h3 style="color:#5a0f0f; border-bottom:1px solid #d3c4a9; padding-bottom:6px;">Guild Ranks (Manual Promotion)</h3>
+            ${guildRows}
         </div>
     `;
 }
 
 function renderListView() {
-    let html = `<div class="roster-header"><h1>Roster</h1><button class="btn" onclick="window.openCreateModal()">+ Register</button></div>
-                <div class="roster-grid" id="roster-grid-container">`;
-    
+    const activeGuild = getActiveGuild();
+    let html = `
+        <div class="roster-header">
+            <h1>Roster</h1>
+            <button class="btn" onclick="window.openCreateModal()">+ Register</button>
+        </div>
+        ${renderGuildTabs()}
+        <div class="roster-grid" id="roster-grid-container">
+    `;
+
     if (roster.length === 0) {
         html += `<p>No adventurers registered yet.</p>`;
     } else {
         roster.forEach(adv => {
-            html += `<div class="roster-card" data-id="${adv.id}">
-                ${renderBadge(adv.guild_rank || 'F', 'badge-md')}
-                <h3>${adv.name}</h3>
-                <div>Rank ${adv.guild_rank || 'F'} • Lv. ${getSyncedLevel(adv)}</div>
-            </div>`;
+            const rank = getMemberRank(adv, activeGuild);
+            const idx = activeGuild.ranks.indexOf(rank);
+            const canDemote = idx > 0;
+            const canPromote = idx >= 0 && idx < activeGuild.ranks.length - 1;
+
+            html += `
+                <div class="roster-card" data-id="${adv.id}">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        ${renderBadge(rank, 'badge-md')}
+                        <span style="font-size:0.8rem; color:#887855;">Lv. ${getSyncedLevel(adv)}</span>
+                    </div>
+                    <h3 style="margin:10px 0 4px 0;">${adv.name}</h3>
+                    <div style="font-size:0.9rem; color:#555;">${adv.cls || 'Unknown'} • Rank <strong>${rank}</strong></div>
+                    <div class="rank-controls">
+                        <button type="button" class="btn btn-sm btn-demote" ${!canDemote ? 'disabled' : ''} onclick="window.demoteMember('${adv.id}', '${activeGuild.id}', event)">− Demote</button>
+                        <button type="button" class="btn btn-sm btn-promote" ${!canPromote ? 'disabled' : ''} onclick="window.promoteMember('${adv.id}', '${activeGuild.id}', event)">+ Promote</button>
+                    </div>
+                </div>
+            `;
         });
     }
     return html + `</div>`;
@@ -244,10 +424,7 @@ function renderListView() {
 
 window.removeAdventurer = async function(id) {
     if (confirm("Delete this adventurer?")) {
-        const { error } = await supabase
-            .from('roster')
-            .delete()
-            .eq('id', id);
+        const { error } = await supabase.from('roster').delete().eq('id', id);
         if (error) {
             console.error('Error deleting:', error);
             alert('Failed to delete adventurer.');
@@ -258,9 +435,8 @@ window.removeAdventurer = async function(id) {
     }
 };
 
-// --- Modal Functions ---
 window.openCreateModal = function() {
-    activeCampaignId = sessionStorage.getItem('active_campaign_id');
+    activeCampaignId = localStorage.getItem('gm_active_campaign_id') || sessionStorage.getItem('active_campaign_id');
     if (!activeCampaignId) {
         alert("Please select or load a campaign from the home page first!");
         return;
@@ -268,18 +444,14 @@ window.openCreateModal = function() {
 
     const modal = document.getElementById('createModal');
     if (modal) {
-        // Populate the party dropdown
         populatePartyDropdown();
         modal.classList.add('active');
         modal.style.display = 'flex';
-        // Reset form
         document.getElementById('adv-name').value = '';
         document.getElementById('adv-class').value = '';
         document.getElementById('adv-level').value = '1';
         document.getElementById('adv-party-id').value = '';
         document.getElementById('import-party').value = '';
-    } else {
-        console.error("Could not find modal element with ID 'createModal'");
     }
 };
 
@@ -294,15 +466,13 @@ window.closeCreateModal = function() {
 function populatePartyDropdown() {
     const select = document.getElementById('import-party');
     if (!select) return;
-    
-    // Clear existing options (keep the first default option)
+
     select.innerHTML = '<option value="">— Select Party Member —</option>';
-    
     if (partyMembers.length === 0) {
         select.innerHTML += '<option value="" disabled>No party members found</option>';
         return;
     }
-    
+
     partyMembers.forEach(member => {
         const option = document.createElement('option');
         option.value = member.id;
@@ -311,9 +481,8 @@ function populatePartyDropdown() {
     });
 }
 
-// --- Save New Adventurer ---
 window.saveNewAdventurer = async function() {
-    activeCampaignId = sessionStorage.getItem('active_campaign_id');
+    activeCampaignId = localStorage.getItem('gm_active_campaign_id') || sessionStorage.getItem('active_campaign_id');
     if (!activeCampaignId) {
         alert("Please select or load a campaign from the home page first!");
         return;
@@ -323,43 +492,28 @@ window.saveNewAdventurer = async function() {
     const cls = document.getElementById('adv-class').value;
     const level = parseInt(document.getElementById('adv-level').value) || 1;
     const partyId = document.getElementById('adv-party-id').value;
-    
-    if (!name) {
-        alert('Please enter a name for the adventurer.');
-        return;
-    }
-    
-    if (!cls) {
-        alert('Please select a class.');
-        return;
-    }
-    
+
+    if (!name) { alert('Please enter a name for the adventurer.'); return; }
+    if (!cls) { alert('Please select a class.'); return; }
+
     try {
+        const primaryGuild = guilds.find(g => g.isPrimary) || guilds[0];
         const newRosterEntry = {
-            campaign_id: activeCampaignId, // Scope new entry to active campaign
-            name: name,
-            cls: cls,
-            level: level,
+            campaign_id: activeCampaignId,
+            name,
+            cls,
+            level,
             party_id: partyId || null,
-            guild_rank: 'F',
+            guild_rank: primaryGuild.ranks[0] || 'F',
             gold_earned: 0,
             items_earned: '',
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString()
         };
-        
-        console.log('Saving roster entry:', newRosterEntry);
-        
-        const { data, error } = await supabase
-            .from('roster')
-            .insert([newRosterEntry])
-            .select();
-        
-        if (error) {
-            console.error('Supabase error:', error);
-            throw error;
-        }
-        
+
+        const { error } = await supabase.from('roster').insert([newRosterEntry]).select();
+        if (error) throw error;
+
         alert(`Adventurer ${name} registered successfully!`);
         closeCreateModal();
         await loadRoster();
@@ -369,13 +523,11 @@ window.saveNewAdventurer = async function() {
     }
 };
 
-// Close modal when clicking outside
 document.addEventListener('click', function(event) {
-    const modal = document.getElementById('createModal');
-    if (event.target === modal) {
-        closeCreateModal();
-    }
+    const createModal = document.getElementById('createModal');
+    const guildModal = document.getElementById('guildModal');
+    if (event.target === createModal) closeCreateModal();
+    if (event.target === guildModal) closeGuildModal();
 });
 
-// Initialize
 document.addEventListener('DOMContentLoaded', loadRoster);

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Quest Board | The Game Master's Codex</title>
-	<link rel="icon" type="image/png" href="favicon.png">
+    <link rel="icon" type="image/png" href="favicon.png">
     <link rel="stylesheet" href="css/global.css">
     <link rel="stylesheet" href="css/items.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -40,22 +40,13 @@
 </head>
 <body class="parchment-bg">
     <script>
-        // Campaign scope enforcement
-        if (sessionStorage.getItem('trigger_campaign_switch_clear') === 'true') {
-            document.querySelectorAll('input:not([type="hidden"]), textarea').forEach(el => el.value = '');
-            for (let i = localStorage.length - 1; i >= 0; i--) {
-                const key = localStorage.key(i);
-                if (key && !['spells', 'monsters', 'items', 'supabase'].some(term => key.toLowerCase().includes(term))) {
-                    localStorage.removeItem(key);
-                }
-            }
-            sessionStorage.removeItem('trigger_campaign_switch_clear');
-        }
-        
-        const activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        // Campaign scope enforcement (synced with Home persistent state)
+        const activeCampaignId = localStorage.getItem('gm_active_campaign_id') || sessionStorage.getItem('active_campaign_id');
         if (!activeCampaignId) {
             alert("No active campaign selected. Redirecting to home.");
             window.location.href = 'index.html';
+        } else {
+            sessionStorage.setItem('active_campaign_id', activeCampaignId);
         }
     </script>
 
@@ -67,7 +58,7 @@
             <a href="quests.html" class="active">Quests</a>
             <a href="roster.html">Roster</a>
             <a href="party.html">Party</a>
-			<a href="whispers.html">Whispers</a>
+            <a href="whispers.html">Whispers</a>
             <a href="combat.html">Combat</a>
             <a href="spells.html">Spells</a>
             <a href="monsters.html">Monsters</a>
@@ -115,8 +106,9 @@
             <button class="type-btn" onclick="window.selectType('Negotiation')">Negotiation</button>
         </div>
 
-        <div style="display: flex; gap: 10px; margin-top: 15px;">
+        <div style="display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap;">
             <button onclick="window.generateGuildBoard()" class="btn-primary" style="flex: 1; padding: 12px; background: #b89855; color: white; border: none; border-radius: 3px; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 0.95rem;">✨ Generate Quests for Rank</button>
+            <button onclick="window.generatePromotionQuest()" style="padding: 12px 20px; background: #2e7d32; color: white; border: none; border-radius: 3px; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 0.95rem;">🏅 Generate Promotion Quest</button>
             <button onclick="window.clearQuestBoard()" style="padding: 12px 20px; background: #a94442; color: white; border: none; border-radius: 3px; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 0.95rem;">🗑️ Clear Board</button>
         </div>
     </div>

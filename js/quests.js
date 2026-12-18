@@ -43,7 +43,7 @@ async function fetchPartyMembers() {
     if (!gmId) return;
     activeCampaignId = sessionStorage.getItem('active_campaign_id');
     
-    let query = supabase.from('party').select('id, character_name, level').eq('gm_user_id', gmId);
+    let query = supabase.from('party').select('id, character_name, level, guild_rank').eq('gm_user_id', gmId);
     if (activeCampaignId) {
         query = query.eq('campaign_id', activeCampaignId);
     }
@@ -571,6 +571,73 @@ window.generateGuildBoard = async () => {
             if (statusBanner) statusBanner.style.display = 'none';
         }, 6000);
     }
+};
+
+window.generatePromotionQuest = async () => {
+    const gmId = await getGmUserId();
+    if (!gmId) return alert("You must be logged in.");
+    activeCampaignId = localStorage.getItem('gm_active_campaign_id') || sessionStorage.getItem('active_campaign_id');
+
+    if (allPartyMembers.length === 0) {
+        await fetchPartyMembers();
+    }
+
+    const rankOrder = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS'];
+    // Determine the party's current guild rank (highest rank among party members, falling back to selectedRank)
+    let currentRankIdx = rankOrder.indexOf(selectedRank);
+    if (allPartyMembers.length > 0) {
+        const indices = allPartyMembers
+            .map(p => rankOrder.indexOf((p.guild_rank || 'F').toUpperCase()))
+            .filter(i => i >= 0);
+        if (indices.length > 0) {
+            currentRankIdx = Math.max(...indices);
+        }
+    }
+
+    const currentRank = rankOrder[currentRankIdx] || 'F';
+    const config = rankConfig[currentRank] || rankConfig['F'];
+
+    if (!config.nextRank) {
+        alert(`Your party is already at the highest Guild Rank (Rank ${currentRank})!`);
+        return;
+    }
+
+    const nextRank = config.nextRank;
+    const rewardGoldGp = Math.max(500, Math.floor((config.maxGold || 1000) * 0.5));
+    const rewardGoldCp = rewardGoldGp * 100;
+    const enemy = await getRandomMonsterForRank(currentRank);
+
+    const promoQuest = {
+        title: `GUILD RANK-UP TRIAL: ADVANCING TO RANK ${nextRank}`,
+        status: 'Board',
+        rank: currentRank,
+        template_type: 'Destroy/Hunt',
+        description: `Official Guild Mastery Trial. Prove your party's worth to advance your official Guild Registration from Rank ${currentRank} to Rank ${nextRank}.`,
+        ai_flavor: `Official Guild Mastery Trial to advance your party's official Guild Registration from Rank ${currentRank} to Rank ${nextRank}.`,
+        rewards: `${formatCurrencyValue(rewardGoldCp)}, Rank ${nextRank} Advancement Seal`,
+        reward_gold: rewardGoldCp,
+        reward_item_data: {
+            name: `Rank ${nextRank} Advancement Seal`,
+            type: "Document",
+            value: rewardGoldCp,
+            weight: 0.1,
+            description: `Official certification granting Rank ${nextRank} access.`
+        },
+        linked_enemy: enemy,
+        assigned_roster: allPartyMembers.map(p => String(p.id)),
+        is_custom: false,
+        gm_user_id: gmId,
+        campaign_id: activeCampaignId
+    };
+
+    const { error } = await supabase.from('quests').insert([promoQuest]);
+    if (error) {
+        alert("Error generating promotion quest: " + error.message);
+        return;
+    }
+
+    await fetchQuests();
+    alert(`Promotion Quest generated: Rank ${currentRank} → Rank ${nextRank}!`);
 };
 
 window.clearQuestBoard = async () => {

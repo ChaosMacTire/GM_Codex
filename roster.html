@@ -7,88 +7,75 @@
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="stylesheet" href="css/global.css">
     <style>
-        .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px; margin-top: 20px; }
+        .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; margin-top: 20px; }
         .roster-card { background: #fffbf0; border: 1px solid #d3c4a9; padding: 15px; border-top: 4px solid #b89855; cursor: pointer; transition: transform 0.2s; position: relative; }
         .roster-card:hover { transform: translateY(-3px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
-        .roster-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #d3c4a9; padding-bottom: 10px; margin-bottom: 20px; }
-        
-        .rank-badge { display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-family: 'Georgia', serif; border-radius: 4px; border: 1px solid; }
-        .badge-md { width: 40px; height: 40px; font-size: 1.2rem; }
-        .badge-xl { width: 80px; height: 80px; font-size: 2.5rem; margin: 0 auto 10px auto; }
-        
+        .roster-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #d3c4a9; padding-bottom: 10px; margin-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+
+        .guild-tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 15px; padding: 10px; background: rgba(0,0,0,0.03); border: 1px solid #d3c4a9; border-radius: 4px; }
+        .guild-tab { padding: 6px 14px; background: rgba(255,255,255,0.7); border: 1px solid #d3c4a9; color: #5a0f0f; font-family: 'Georgia', serif; font-weight: bold; cursor: pointer; border-radius: 4px; font-size: 0.85rem; }
+        .guild-tab.active { background: #b89855; color: #fff; border-color: #967842; }
+        .guild-rank-track { font-size: 0.8rem; color: #665544; margin-bottom: 12px; font-style: italic; }
+
+        .rank-badge { display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-family: 'Georgia', serif; border-radius: 4px; border: 1px solid; padding: 0 8px; }
+        .badge-md { min-width: 40px; height: 36px; font-size: 1rem; }
+        .badge-xl { min-width: 90px; height: 70px; font-size: 2rem; margin: 0 auto 10px auto; }
+
         .progress-bg { background: #e0d0a7; height: 12px; border-radius: 6px; overflow: hidden; border: 1px solid #c0b080; margin-top: 5px; }
         .progress-fill { height: 100%; background: #b89855; transition: width 0.5s ease, background-color 0.5s ease; }
-        .progress-fill.filling { background: #228b22; }
-        
-        .btn { background: #b89855; color: white; border: none; padding: 8px 15px; cursor: pointer; font-family: 'Georgia', serif; text-transform: uppercase; font-size: 0.8rem; }
+
+        .btn { background: #b89855; color: white; border: none; padding: 8px 15px; cursor: pointer; font-family: 'Georgia', serif; text-transform: uppercase; font-size: 0.8rem; border-radius: 3px; }
         .btn:hover { background: #a08040; }
+        .btn-sm { padding: 4px 10px; font-size: 0.72rem; }
         .btn-outline { background: transparent; color: #5a0f0f; border: 1px solid #5a0f0f; }
         .btn-outline:hover { background: #5a0f0f; color: #fffbf0; }
-        .btn-rankup { background: #228b22; width: 100%; margin-top: 10px; font-weight: bold; font-size: 0.9rem; animation: pulse 2s infinite; }
-        
-        @keyframes pulse {
-            0% { opacity: 1; }
-            50% { opacity: 0.8; background: #1e7a1e; }
-            100% { opacity: 1; }
-        }
+        .btn-promote { background: #2e7d32; color: white; }
+        .btn-promote:hover { background: #256428; }
+        .btn-demote { background: #8b3a3a; color: white; }
+        .btn-demote:hover { background: #6e2d2d; }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-        .quest-box { border: 1px solid #d3c4a9; background: rgba(0,0,0,0.02); text-align: center; padding: 10px; border-radius: 4px; }
-        .quest-controls { display: flex; justify-content: center; gap: 5px; margin-top: 5px; }
-        .quest-btn { width: 24px; height: 24px; background: #e0d0a7; border: 1px solid #c0b080; cursor: pointer; font-weight: bold; color: #333; }
-        .quest-btn:hover { background: #d3c4a9; }
-        
-        .inv-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee; background: rgba(255,255,255,0.5); margin-bottom: 4px; }
-        
-        /* Fixed Modal Styles */
-        #createModal {    
-            display: none;    
-            position: fixed;    
-            top: 0;    
-            left: 0;    
-            width: 100%;    
-            height: 100%;    
-            background: rgba(0,0,0,0.7);    
-            z-index: 2000;    
-            align-items: center;    
-            justify-content: center;    
+        .rank-controls { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+
+        /* Modal Styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
         }
-        #createModal.active {
-            display: flex !important;
-        }
-        .modal-content {    
-            background: #fffbf0;    
-            border: 2px solid #b89855;    
-            padding: 25px;    
-            width: 90%;    
-            max-width: 400px;    
-            color: #222;    
+        .modal-overlay.active { display: flex !important; }
+        .modal-content {
+            background: #fffbf0;
+            border: 2px solid #b89855;
+            padding: 25px;
+            width: 90%;
+            max-width: 420px;
+            color: #222;
             position: relative;
             max-height: 90vh;
             overflow-y: auto;
+            border-radius: 4px;
         }
         .form-group { margin-bottom: 15px; }
         .form-group label { display: block; font-size: 0.8rem; text-transform: uppercase; color: #887855; margin-bottom: 5px; }
-        .form-group input, .form-group select { width: 100%; padding: 8px; border: 1px solid #d3c4a9; background: white; box-sizing: border-box; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px; border: 1px solid #d3c4a9; background: white; box-sizing: border-box; font-family: 'Georgia', serif; }
     </style>
 </head>
 <body class="parchment-bg">
     <script>
-        // Campaign scope enforcement
-        if (sessionStorage.getItem('trigger_campaign_switch_clear') === 'true') {
-            document.querySelectorAll('input:not([type="hidden"]), textarea').forEach(el => el.value = '');
-            for (let i = localStorage.length - 1; i >= 0; i--) {
-                const key = localStorage.key(i);
-                if (key && !['spells', 'monsters', 'items', 'supabase'].some(term => key.toLowerCase().includes(term))) {
-                    localStorage.removeItem(key);
-                }
-            }
-            sessionStorage.removeItem('trigger_campaign_switch_clear');
-        }
-        
-        const activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        const activeCampaignId = localStorage.getItem('gm_active_campaign_id') || sessionStorage.getItem('active_campaign_id');
         if (!activeCampaignId) {
             alert("No active campaign selected. Redirecting to home.");
             window.location.href = 'index.html';
+        } else {
+            sessionStorage.setItem('active_campaign_id', activeCampaignId);
         }
     </script>
 
@@ -116,7 +103,7 @@
     </main>
 
     <!-- Create Adventurer Modal -->
-    <div id="createModal">
+    <div id="createModal" class="modal-overlay">
         <div class="modal-content">
             <h3 style="margin-top:0; border-bottom: 1px solid #d3c4a9; padding-bottom: 10px; color: #5a0f0f;">Register Adventurer</h3>
             <input type="hidden" id="adv-party-id">
@@ -126,7 +113,7 @@
                     <option value="">— Select Party Member —</option>
                 </select>
             </div>
-            
+
             <div style="text-align: center; margin: 15px 0; color: #887855; font-size: 0.8rem; text-transform: uppercase; font-weight: bold;">
                 - OR Create From Scratch -
             </div>
@@ -161,6 +148,26 @@
             <div style="display: flex; justify-content: space-between; margin-top: 20px;">
                 <button class="btn btn-outline" onclick="window.closeCreateModal()">Cancel</button>
                 <button class="btn" onclick="window.saveNewAdventurer()">Save Adventurer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create/Edit Guild Modal -->
+    <div id="guildModal" class="modal-overlay">
+        <div class="modal-content">
+            <h3 id="guildModalTitle" style="margin-top:0; border-bottom: 1px solid #d3c4a9; padding-bottom: 10px; color: #5a0f0f;">Create Guild</h3>
+            <input type="hidden" id="guild-edit-id">
+            <div class="form-group">
+                <label>Guild Name</label>
+                <input type="text" id="guild-name-input" placeholder="e.g. Thieves' Guild, Arcane Circle">
+            </div>
+            <div class="form-group">
+                <label>Ranks (comma-separated, lowest to highest)</label>
+                <textarea id="guild-ranks-input" rows="3" placeholder="Initiate, Footpad, Shadow, Master, Guildmaster"></textarea>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-top: 20px;">
+                <button class="btn btn-outline" onclick="window.closeGuildModal()">Cancel</button>
+                <button class="btn" onclick="window.saveGuild()">Save Guild</button>
             </div>
         </div>
     </div>

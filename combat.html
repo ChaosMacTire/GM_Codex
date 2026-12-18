@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Combat Tracker | The Game Master's Codex</title>
-	<link rel="icon" type="image/png" href="favicon.png">
+    <link rel="icon" type="image/png" href="favicon.png">
     <link rel="stylesheet" href="css/global.css">
     <style>
         .panel { background: var(--bg-parchment); border: 1px solid var(--border-gold); padding: 15px; margin-bottom: 20px; }
@@ -14,13 +14,13 @@
         .card-enemy { background: #3d2525; border-left-color: #8b0000; }
         .hp-bar { height: 12px; background: #222; margin: 10px 0; border: 1px solid #444; }
         .hp-fill { height: 100%; background: #228b22; }
-        
+
         .current-turn { background: #3a3225 !important; border-left-color: #e6c272 !important; border-left-width: 15px !important; }
-        
+
         #monster-results { position: absolute; background: var(--bg-parchment); border: 1px solid var(--border-gold); width: calc(100% - 30px); z-index: 1000; color: #222; display: none; max-height: 300px; overflow-y: auto; box-shadow: 0 4px 8px rgba(0,0,0,0.5); }
         .m-item { padding: 8px; cursor: pointer; display: flex; justify-content: space-between; font-family: 'Georgia', serif; border-bottom: 1px solid #c5a16a; }
         .m-item:hover { background: rgba(197, 161, 106, 0.4); }
-        
+
         .enemy-controls-container { display: grid; grid-template-columns: 1fr 60px 60px 50px; gap: 8px; align-items: center; margin-top: 10px; }
         #enemy-search, #enemy-qty, #enemy-init { width: 100%; box-sizing: border-box; }
         .init-input { width: 45px; background: #222; color: #e0d0c0; border: 1px solid #555; text-align: center; }
@@ -51,22 +51,15 @@
 </head>
 <body class="parchment-bg">
     <script>
-        // Campaign scope enforcement
-        if (sessionStorage.getItem('trigger_campaign_switch_clear') === 'true') {
-            document.querySelectorAll('input:not([type="hidden"]), textarea').forEach(el => el.value = '');
-            for (let i = localStorage.length - 1; i >= 0; i--) {
-                const key = localStorage.key(i);
-                if (key && !['spells', 'monsters', 'items', 'supabase'].some(term => key.toLowerCase().includes(term))) {
-                    localStorage.removeItem(key);
-                }
-            }
-            sessionStorage.removeItem('trigger_campaign_switch_clear');
-        }
-        
-        const activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        // Campaign scope enforcement (preserves campaign-keyed combat snapshots)
+        sessionStorage.removeItem('trigger_campaign_switch_clear');
+
+        const activeCampaignId = localStorage.getItem('gm_active_campaign_id') || sessionStorage.getItem('active_campaign_id');
         if (!activeCampaignId) {
             alert("No active campaign selected. Redirecting to home.");
             window.location.href = 'index.html';
+        } else {
+            sessionStorage.setItem('active_campaign_id', activeCampaignId);
         }
     </script>
 
@@ -78,7 +71,7 @@
             <a href="quests.html">Quests</a>
             <a href="roster.html">Roster</a>
             <a href="party.html">Party</a>
-			<a href="whispers.html">Whispers</a>
+            <a href="whispers.html">Whispers</a>
             <a href="combat.html" class="active">Combat</a>
             <a href="spells.html">Spells</a>
             <a href="monsters.html">Monsters</a>
@@ -89,10 +82,9 @@
         </nav>
     </header>
 
-
     <!-- Master Layout Wrapper placing main content on the left and inventory sidebar on the right outside main container bounds -->
     <div class="master-layout">
-        
+
         <!-- Left Column: Main Container Content -->
         <main class="container main-tracker-content" style="margin: 0; max-width: none; width: auto;">
             <h2>Combat Tracker</h2>
@@ -103,7 +95,7 @@
                 <span id="dice-result" style="font-weight:bold; margin-left:10px;">—</span>
                 <button onclick="showAllConditions()" style="float:right;">Conditions</button>
             </div>
-            
+
             <div style="display:flex; justify-content:space-between; margin-bottom: 20px;">
                 <h3>Round: <span id="tracker-round">1</span> | Turn: <span id="tracker-turn-name" style="color: #b89855;">None</span></h3>
                 <div>
@@ -142,7 +134,7 @@
             </div>
 
             <div id="tracker-list"></div>
-            
+
             <div class="panel" style="margin-top: 30px;">
                 <h4>Combat Loot Drops</h4>
                 <div id="combat-loot-container">
@@ -168,10 +160,10 @@
             <div id="modalBody" style="font-family: 'Georgia', serif;"></div>
         </div>
     </div>
-    
+
     <!-- Load Auth first, then Combat as a module to ensure scope accessibility -->
     <script type="module" src="js/auth.js"></script>
     <script type="module" src="js/combat.js"></script>
-	<script type="module" src="js/combat-loot-extension.js"></script>
+    <script type="module" src="js/combat-loot-extension.js"></script>
 </body>
 </html>

@@ -27,10 +27,17 @@ let tState = { round: 1, turn: 0, combatants: [], spells: [] };
 let allyData = [];
 let partyData = []; // Added for Supabase party sync
 
+function getActiveCampaignId() {
+    return localStorage.getItem('gm_active_campaign_id') || sessionStorage.getItem('active_campaign_id');
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
-    // Retrieve active campaign context from session storage
-    activeCampaignId = sessionStorage.getItem('active_campaign_id');
-    
+    // Retrieve active campaign context from persistent/session storage
+    activeCampaignId = getActiveCampaignId();
+    if (activeCampaignId) {
+        sessionStorage.setItem('active_campaign_id', activeCampaignId);
+    }
+
     // Load campaign-scoped state from localStorage if it exists
     if (activeCampaignId) {
         const scopedStateKey = `combatTrackerState_${activeCampaignId}`;
@@ -61,12 +68,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     initEntityForms();
     drawTracker();
     updateTurnDisplay();
-    
+
     const enemySearch = document.getElementById('enemy-search');
     if (enemySearch) {
         enemySearch.addEventListener('input', handleMonsterSearch);
     }
-    
+
     const trackerList = document.getElementById('tracker-list');
     if (trackerList) {
         trackerList.addEventListener('click', handleTrackerClick);
@@ -75,7 +82,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 async function loadPartyData() {
     try {
-        activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        activeCampaignId = getActiveCampaignId();
         let query = supabase.from('party').select('*');
 
         if (activeCampaignId) {
@@ -84,7 +91,7 @@ async function loadPartyData() {
 
         const { data, error } = await query;
         if (error) throw error;
-        
+
         partyData = data || [];
         return partyData;
     } catch (error) {
@@ -96,7 +103,7 @@ async function loadPartyData() {
 
 async function loadAllyData() {
     try {
-        activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        activeCampaignId = getActiveCampaignId();
         let query = supabase
             .from('world_entries')
             .select('*')
@@ -124,8 +131,8 @@ async function loadBestiary() {
         if (!response.ok) throw new Error("Failed to load monsters");
         const data = await response.json();
         combatMonsters = data.flatMap(item => item.monster || []);
-    } catch (e) { 
-        console.error("Error loading combat bestiary:", e); 
+    } catch (e) {
+        console.error("Error loading combat bestiary:", e);
     }
 }
 
@@ -135,9 +142,9 @@ function handleMonsterSearch() {
     const q = document.getElementById('enemy-search').value;
     const res = document.getElementById('monster-results');
     if (!res) return;
-    
+
     if (q.length < 2) { res.style.display = 'none'; return; }
-    
+
     const filtered = combatMonsters.filter(m => normalize(m.name).includes(normalize(q))).slice(0, 20);
     if (filtered.length === 0) { res.style.display = 'none'; return; }
 
@@ -158,7 +165,7 @@ function selectMonster(name, hp, ac) {
     const search = document.getElementById('enemy-search');
     const results = document.getElementById('monster-results');
     const addEnemyBtn = document.getElementById('add-enemy-btn');
-    
+
     if (search) {
         search.value = name;
         search.dataset.hp = hp;
@@ -171,7 +178,7 @@ function selectMonster(name, hp, ac) {
 function initEntityForms() {
     const container = document.getElementById('entity-inputs');
     if (!container) return;
-    
+
     let html = `
         <div style="margin-bottom:10px;">
             <label style="display:inline-block; width:60px;">Player:</label>
@@ -182,7 +189,7 @@ function initEntityForms() {
             <button onclick="addCombatant('player')">Add</button>
         </div>
     `;
-    
+
     html += `
         <div style="margin-bottom:10px;">
             <label style="display:inline-block; width:60px;">Ally:</label>
@@ -193,7 +200,7 @@ function initEntityForms() {
             <button onclick="addCombatant('ally')">Add</button>
         </div>
     `;
-    
+
     container.innerHTML = html;
 }
 
@@ -203,7 +210,7 @@ function addCombatant(type) {
         alert(`No valid ${type} selected.`);
         return;
     }
-    
+
     let d;
     try {
         d = JSON.parse(sel.value);
@@ -211,9 +218,9 @@ function addCombatant(type) {
         alert('Error parsing selection data.');
         return;
     }
-    
+
     let hp = 20, maxhp = 20, ac = 10, name = 'Unknown';
-    
+
     if (type === 'player') {
         name = d.character_name || d.name || 'Unknown Player';
         hp = parseInt(d.current_hp) || parseInt(d.max_hp) || 20;
@@ -228,29 +235,29 @@ function addCombatant(type) {
 
     const initInput = document.getElementById(type + '-init');
     const initValue = initInput ? parseInt(initInput.value) : 0;
-    
+
     const existing = tState.combatants.find(c => c.name === name && c.type === type);
     if (existing) {
         alert(`${name} is already in combat!`);
         return;
     }
-    
-    tState.combatants.push({ 
-        id: Date.now() + Math.random(), 
-        name: name, 
-        hp: hp, 
-        maxhp: maxhp, 
-        ac: ac, 
-        type: type, 
+
+    tState.combatants.push({
+        id: Date.now() + Math.random(),
+        name: name,
+        hp: hp,
+        maxhp: maxhp,
+        ac: ac,
+        type: type,
         init: isNaN(initValue) ? Math.floor(Math.random() * 20) + 1 : initValue,
         stats: d.stats || {}
     });
-    
+
     sortInit();
-    save(); 
+    save();
     drawTracker();
     updateTurnDisplay();
-    
+
     if (initInput) initInput.value = '';
 }
 
@@ -259,35 +266,35 @@ function addEnemy() {
     const qtyInput = document.getElementById('enemy-qty');
     const initInput = document.getElementById('enemy-init');
     const addEnemyBtn = document.getElementById('add-enemy-btn');
-    
+
     if (!search) return;
-    
+
     const qty = parseInt(qtyInput?.value) || 1;
     const initBase = parseInt(initInput?.value);
     const name = search.value;
-    
+
     if (!name) {
         alert('Please search and select a monster first.');
         return;
     }
-    
+
     const hp = parseInt(search.dataset.hp || 20);
     const ac = parseInt(search.dataset.ac || 10);
 
     for (let i = 0; i < qty; i++) {
-        tState.combatants.push({ 
-            id: Date.now() + Math.random(), 
-            name: qty > 1 ? `${name} ${i + 1}` : name, 
-            hp, maxhp: hp, ac, type: 'enemy', 
-            init: isNaN(initBase) ? Math.floor(Math.random() * 20) + 1 : initBase 
+        tState.combatants.push({
+            id: Date.now() + Math.random(),
+            name: qty > 1 ? `${name} ${i + 1}` : name,
+            hp, maxhp: hp, ac, type: 'enemy',
+            init: isNaN(initBase) ? Math.floor(Math.random() * 20) + 1 : initBase
         });
     }
-    
+
     sortInit();
-    save(); 
+    save();
     drawTracker();
     updateTurnDisplay();
-    
+
     search.value = '';
     search.dataset.hp = '';
     search.dataset.ac = '';
@@ -301,10 +308,10 @@ function handleTrackerClick(e) {
     if (!id) return;
     const c = tState.combatants.find(x => x.id == id);
     if (!c) return;
-    
+
     const amtInput = document.getElementById('amt-' + id);
     const amt = amtInput ? parseInt(amtInput.value) || 1 : 1;
-    
+
     if (btn.classList.contains('dmg')) c.hp -= amt;
     if (btn.classList.contains('heal')) c.hp += amt;
     if (btn.classList.contains('full')) c.hp = c.maxhp;
@@ -314,24 +321,24 @@ function handleTrackerClick(e) {
         if (tState.turn >= tState.combatants.length) {
             tState.turn = 0;
         }
-        save(); 
+        save();
         drawTracker();
         updateTurnDisplay();
         return;
     }
-    
+
     if (c.hp < 0) c.hp = 0;
     if (c.hp > c.maxhp) c.hp = c.maxhp;
-    
-    syncData(c); 
-    save(); 
+
+    syncData(c);
+    save();
     drawTracker();
     updateTurnDisplay();
 }
 
 async function syncData(c) {
     if (!c) return;
-    
+
     if (c.type === 'player') {
         try {
             const pIndex = partyData.findIndex(x => (x.character_name || x.name) === c.name);
@@ -358,10 +365,10 @@ async function syncData(c) {
                     hp: c.hp,
                     ac: c.ac
                 };
-                
+
                 const { error } = await supabase
                     .from('world_entries')
-                    .update({ 
+                    .update({
                         hp: c.hp,
                         ac: c.ac,
                         stats: updatedStats
@@ -378,9 +385,9 @@ async function syncData(c) {
     }
 }
 
-function nextTurn() { 
+function nextTurn() {
     if (tState.combatants.length === 0) return;
-    
+
     let startingTurn = tState.turn;
     let advanced = false;
 
@@ -388,11 +395,11 @@ function nextTurn() {
     while (!advanced || (tState.combatants[tState.turn].type === 'enemy' && tState.combatants[tState.turn].hp <= 0)) {
         tState.turn++;
         advanced = true;
-        
+
         if (tState.turn >= tState.combatants.length) {
             tState.turn = 0;
             tState.round = (tState.round || 1) + 1;
-            
+
             tState.spells = tState.spells
                 .map(s => ({ ...s, rounds: s.rounds - 1 }))
                 .filter(s => s.rounds > 0);
@@ -401,9 +408,9 @@ function nextTurn() {
         // Failsafe: if somehow ALL combatants are dead enemies, stop looping
         if (tState.turn === startingTurn) break;
     }
-    
-    save(); 
-    drawTracker(); 
+
+    save();
+    drawTracker();
     updateTurnDisplay();
 }
 
@@ -415,7 +422,7 @@ function drawTracker() {
     if (!trackerList) return;
 
     if (roundSpan) roundSpan.innerText = tState.round || 1;
-    
+
     if (tState.combatants.length === 0) {
         if (turnSpan) turnSpan.innerText = "None";
         trackerList.innerHTML = '<div style="text-align: center; color: #666; padding: 20px;">No combatants in initiative. Add some above!</div>';
@@ -428,20 +435,20 @@ function drawTracker() {
     trackerList.innerHTML = tState.combatants.map((c, index) => {
         const isCurrentTurn = index === tState.turn;
         return `
-        <div class="tracker-card card-${c.type} ${isCurrentTurn ? 'current-turn' : ''}" 
+        <div class="tracker-card card-${c.type} ${isCurrentTurn ? 'current-turn' : ''}"
              style="${isCurrentTurn ? 'border-left-color: #b89855; border-left-width: 15px; background: rgba(184, 152, 85, 0.1);' : ''}">
-            
+
             <div style="display:flex; justify-content:space-between;">
                 <strong>
                     ${isCurrentTurn ? '▶ ' : ''}
-                    ${c.type === 'enemy' ? 
-                        `<a href="monsters.html" onclick="setMonsterPreview('${c.name.replace(/\s\d+$/, '')}')" style="color: inherit; text-decoration: underline; cursor: pointer;">${c.name}</a>` : 
+                    ${c.type === 'enemy' ?
+                        `<a href="monsters.html" onclick="setMonsterPreview('${c.name.replace(/\s\d+$/, '')}')" style="color: inherit; text-decoration: underline; cursor: pointer;">${c.name}</a>` :
                         c.name
                     }
                     ${isCurrentTurn ? ' ◀' : ''}
                 </strong>
                 <div>
-                    AC: ${c.ac} | 
+                    AC: ${c.ac} |
                     INIT: <input type="number" class="init-input" value="${c.init}" onchange="updateInit('${c.id}', this.value)" style="width:50px;">
                     <button class="rem" data-id="${c.id}" style="margin-left:10px; background: #8b0000; color: white; border: none; padding: 2px 8px; cursor: pointer;">X</button>
                 </div>
@@ -472,7 +479,7 @@ function drawTracker() {
             <div class="hp-bar" style="background: #333; height: 20px; border-radius: 10px; overflow: hidden; margin: 5px 0;">
                 <div class="hp-fill" style="width:${Math.max(0, Math.min(100, (c.hp/c.maxhp)*100))}%; height: 100%; background: ${(c.hp/c.maxhp) > 0.5 ? '#4CAF50' : (c.hp/c.maxhp) > 0.25 ? '#FF9800' : '#f44336'}; transition: width 0.3s;"></div>
             </div>
-            
+
             <div style="display:flex; justify-content:space-between; align-items: center;">
                 <span>${c.hp}/${c.maxhp} HP</span>
                 <div>
@@ -488,23 +495,23 @@ function drawTracker() {
 
     const spellList = document.getElementById('spell-list');
     if (spellList) {
-        spellList.innerHTML = tState.spells.length > 0 
+        spellList.innerHTML = tState.spells.length > 0
             ? tState.spells.map((s, idx) => `
                 <div style="border:1px solid #555; padding:5px; background: #222; color: #e0d0c0; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center;">
                     <span>${s.label} (<span style="color: #7cfc00; font-weight: bold;">${s.rounds}</span>)</span>
                     <button onclick="removeSpell(${idx})" style="background: #8b0000; color: white; border: none; padding: 2px 8px; cursor: pointer;">X</button>
-                </div>`).join('') 
+                </div>`).join('')
             : '<div style="color: #666; font-style: italic;">No active spells</div>';
     }
 }
 
 function updateTurnDisplay() {
     const roundSpan = document.getElementById('tracker-round');
-    const turnNameSpan = document.getElementById('current-turn-name');
+    const turnNameSpan = document.getElementById('tracker-turn-name') || document.getElementById('current-turn-name');
     const turnCounterSpan = document.getElementById('turn-counter');
-    
+
     if (roundSpan) roundSpan.innerText = tState.round || 1;
-    
+
     if (tState.combatants.length > 0) {
         const current = tState.combatants[tState.turn];
         if (current) {
@@ -512,17 +519,17 @@ function updateTurnDisplay() {
             if (turnCounterSpan) turnCounterSpan.innerText = `(${tState.turn + 1}/${tState.combatants.length})`;
         }
     } else {
-        if (turnNameSpan) turnNameSpan.innerText = 'No combatants';
+        if (turnNameSpan) turnNameSpan.innerText = 'None';
         if (turnCounterSpan) turnCounterSpan.innerText = '';
     }
 }
 
 function updateInit(id, val) {
     const c = tState.combatants.find(x => x.id == id);
-    if (c) { 
-        c.init = parseInt(val) || 0; 
+    if (c) {
+        c.init = parseInt(val) || 0;
         sortInit();
-        save(); 
+        save();
         drawTracker();
         updateTurnDisplay();
     }
@@ -531,8 +538,8 @@ function updateInit(id, val) {
 function updateCondition(id, cond) {
     const c = tState.combatants.find(x => x.id == id);
     if (c && cond) {
-        c.condition = cond; 
-        save(); 
+        c.condition = cond;
+        save();
         drawTracker();
         updateTurnDisplay();
     }
@@ -541,15 +548,15 @@ function updateCondition(id, cond) {
 function removeCondition(id) {
     const c = tState.combatants.find(x => x.id == id);
     if (c) {
-        delete c.condition; 
-        save(); 
+        delete c.condition;
+        save();
         drawTracker();
         updateTurnDisplay();
     }
 }
 
-function setMonsterPreview(name) { 
-    localStorage.setItem('lastSelectedMonster', name); 
+function setMonsterPreview(name) {
+    localStorage.setItem('lastSelectedMonster', name);
 }
 
 document.addEventListener('mousedown', (e) => {
@@ -559,15 +566,15 @@ document.addEventListener('mousedown', (e) => {
     }
 });
 
-function rollDice(s) { 
+function rollDice(s) {
     const diceRes = document.getElementById('dice-result');
     if (diceRes) {
-        diceRes.innerText = Math.floor(Math.random() * s) + 1; 
+        diceRes.innerText = Math.floor(Math.random() * s) + 1;
     }
 }
 
-function save() { 
-    activeCampaignId = sessionStorage.getItem('active_campaign_id');
+function save() {
+    activeCampaignId = getActiveCampaignId();
     if (activeCampaignId) {
         localStorage.setItem(`combatTrackerState_${activeCampaignId}`, JSON.stringify(tState));
     } else {
@@ -575,49 +582,49 @@ function save() {
     }
 }
 
-function clearAll() { 
+function clearAll() {
     if (confirm("Are you sure you want to clear the entire combat tracker?")) {
-        tState = { round: 1, turn: 0, combatants: [], spells: [] }; 
-        save(); 
-        drawTracker(); 
+        tState = { round: 1, turn: 0, combatants: [], spells: [] };
+        save();
+        drawTracker();
         updateTurnDisplay();
     }
 }
 
-function addSpell() { 
+function addSpell() {
     const spellInput = document.getElementById('spell-input');
     const spellTimer = document.getElementById('spell-timer');
     if (!spellInput) return;
-    
+
     const lbl = spellInput.value;
     const rnd = spellTimer?.value;
     if (lbl && lbl.trim()) {
-        tState.spells.push({ label: lbl.trim(), rounds: parseInt(rnd) || 0 }); 
+        tState.spells.push({ label: lbl.trim(), rounds: parseInt(rnd) || 0 });
         spellInput.value = '';
         if (spellTimer) spellTimer.value = '';
-        save(); 
-        drawTracker(); 
+        save();
+        drawTracker();
     }
 }
 
-function removeSpell(idx) { 
-    tState.spells.splice(idx, 1); 
-    save(); 
-    drawTracker(); 
+function removeSpell(idx) {
+    tState.spells.splice(idx, 1);
+    save();
+    drawTracker();
 }
 
-function sortInit() { 
+function sortInit() {
     if (tState.combatants.length === 0) return;
-    
+
     tState.combatants.sort((a, b) => {
         if (b.init === a.init) {
             return a.name.localeCompare(b.name);
         }
         return b.init - a.init;
     });
-    
+
     tState.turn = 0;
-    save(); 
+    save();
     drawTracker();
     updateTurnDisplay();
 }
@@ -645,33 +652,33 @@ function parseMarkup(text) {
         if (parts.length > 2 && parts[2]) display = parts[2];
         return `<em>${display}</em>`;
     });
-    
+
     text = text.replace(/{@(?:variantrule|action|status|creature|item|book|adventure|skill|damage|dice|sense|background|class) ([^}]+)}/gi, (match, inner) => {
         const parts = inner.split('|');
         let display = parts[0];
         if (parts.length > 3 && parts[3]) {
-            display = parts[3]; 
+            display = parts[3];
         } else if (parts.length > 2 && parts[2]) {
-            display = parts[2]; 
+            display = parts[2];
         }
         return display;
     });
 
     text = text.replace(/{@note (.*?)}/gi, '<em>Note: $1</em>');
     text = text.replace(/\|XPHB/g, '');
-    text = text.replace(/{@.*?}/g, ""); 
+    text = text.replace(/{@.*?}/g, "");
     return text;
 }
 
 function renderEntries(entries) {
     if (!entries) return '';
-    if (!Array.isArray(entries)) entries = [entries]; 
-    
+    if (!Array.isArray(entries)) entries = [entries];
+
     return entries.map(e => {
         if (typeof e === 'string') return `<p>${parseMarkup(e)}</p>`;
-        
+
         let html = '';
-        
+
         if (e.type === 'list') {
             html += `<ul style="margin-top: 5px; margin-bottom: 10px; padding-left: 20px;">`;
             (e.items || []).forEach(item => {
@@ -707,7 +714,7 @@ async function showCondition(conditionName) {
     try {
         const response = await fetch('./data/conditionsdiseases.json');
         const data = await response.json();
-        
+
         const allEntries = [
             ...(data.condition || []),
             ...(data.disease || []),
@@ -716,17 +723,17 @@ async function showCondition(conditionName) {
 
         const matches = allEntries.filter(c => c.name.toLowerCase() === conditionName.toLowerCase());
         const condition = matches.find(m => m.source === 'XPHB') || matches[0];
-        
+
         const modal = document.getElementById('conditionModal');
-        
+
         if (condition) {
-            document.getElementById('modalTitle').innerText = condition.name; 
+            document.getElementById('modalTitle').innerText = condition.name;
             document.getElementById('modalBody').innerHTML = renderEntries(condition.entries);
         } else {
             document.getElementById('modalTitle').innerText = conditionName;
             document.getElementById('modalBody').innerHTML = "Description not found.";
         }
-        
+
         if (modal) modal.style.display = 'flex';
     } catch (e) {
         console.error("Failed to load condition file:", e);
@@ -738,11 +745,11 @@ async function showAllConditions() {
     try {
         const response = await fetch('./data/conditionsdiseases.json');
         const data = await response.json();
-        
+
         const conditions = data.condition || [];
         const uniqueConditions = [];
         const seenNames = new Set();
-        
+
         conditions.forEach(c => {
             if (!seenNames.has(c.name)) {
                 seenNames.add(c.name);
@@ -753,17 +760,17 @@ async function showAllConditions() {
         const modal = document.getElementById('conditionModal');
         const modalTitle = document.getElementById('modalTitle');
         const modalBody = document.getElementById('modalBody');
-        
+
         if (modalTitle) modalTitle.innerText = "Conditions";
         if (modalBody) {
             modalBody.innerHTML = uniqueConditions.map(c => `
-                <div onclick="showCondition('${c.name.replace(/'/g, "\\'")}')" 
+                <div onclick="showCondition('${c.name.replace(/'/g, "\\'")}')"
                      style="cursor:pointer; padding:8px; border-bottom:1px solid #555;">${c.name}</div>
             `).join('');
         }
-        
+
         if (modal) modal.style.display = 'flex';
-    } catch (e) { 
-        console.error("Error loading conditions:", e); 
+    } catch (e) {
+        console.error("Error loading conditions:", e);
     }
 }
