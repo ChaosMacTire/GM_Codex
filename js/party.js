@@ -1,5 +1,5 @@
 /**
- * Party Management Logic (Cleaned: Stats, Currency, Ranks & Rest)
+ * Party Management Logic (Cleaned: Stats, Currency & Rest)
  */
 import { supabaseClient } from '../supabaseClient.js';
 
@@ -24,6 +24,12 @@ let activeCampaignId = null;
 
 function getActiveCampaignId() {
     return localStorage.getItem('gm_active_campaign_id') || sessionStorage.getItem('active_campaign_id');
+}
+
+function toIntOrNull(val) {
+    if (val === '' || val === null || val === undefined) return null;
+    const n = parseInt(val, 10);
+    return Number.isNaN(n) ? null : n;
 }
 
 function calculateLevel(xp) {
@@ -70,13 +76,17 @@ async function fetchParty() {
             maxHp: row.max_hp ?? '',
             currentHp: row.current_hp ?? '',
             ac: row.ac ?? '',
-            guildRank: row.guild_rank || 'F',
             passivePerception: row.passive_perception ?? '',
             spellSaveDC: row.spell_save_dc ?? '',
             classResources: row.class_resources || '',
             diseases: row.diseases || '',
             currency: row.currency && typeof row.currency === 'object'
-                ? { pp: row.currency.pp || 0, gp: row.currency.gp || 0, sp: row.currency.sp || 0, cp: row.currency.cp || 0 }
+                ? {
+                    pp: toIntOrNull(row.currency.pp) ?? 0,
+                    gp: toIntOrNull(row.currency.gp) ?? 0,
+                    sp: toIntOrNull(row.currency.sp) ?? 0,
+                    cp: toIntOrNull(row.currency.cp) ?? 0
+                }
                 : { pp: 0, gp: 0, sp: 0, cp: 0 },
             created_at: row.created_at || new Date().toISOString(),
             isSaved: true
@@ -96,33 +106,43 @@ async function saveParty() {
     if (!session || !activeCampaignId || party.length === 0) return;
 
     try {
-        const dbCharacters = party.map(char => ({
-            id: char.id,
-            gm_user_id: targetGmId,
-            campaign_id: activeCampaignId,
-            character_name: char.characterName || null,
-            player_name: char.playerName || null,
-            class: char.cls || null,
-            race: char.race || null,
-            level: calculateLevel(parseInt(char.xp) || 0),
-            current_xp: parseInt(char.xp) || 0,
-            max_hp: char.maxHp === '' ? null : parseInt(char.maxHp),
-            current_hp: char.currentHp === '' ? null : parseInt(char.currentHp),
-            ac: char.ac === '' ? null : parseInt(char.ac),
-            guild_rank: char.guildRank || 'F',
-            passive_perception: char.passivePerception === '' ? null : parseInt(char.passivePerception),
-            spell_save_dc: char.spellSaveDC === '' ? null : parseInt(char.spellSaveDC),
-            class_resources: char.classResources || null,
-            diseases: char.diseases || null,
-            currency: char.currency || { pp: 0, gp: 0, sp: 0, cp: 0 },
-            created_at: char.created_at || new Date().toISOString(),
-            updated_at: new Date().toISOString()
-        }));
+        const dbCharacters = party.map(char => {
+            const xp = toIntOrNull(char.xp) ?? 0;
+            return {
+                id: char.id,
+                gm_user_id: targetGmId || session.user.id,
+                campaign_id: activeCampaignId,
+                character_name: char.characterName || 'New Character',
+                player_name: char.playerName || null,
+                class: char.cls || null,
+                race: char.race || null,
+                level: calculateLevel(xp),
+                current_xp: xp,
+                max_hp: toIntOrNull(char.maxHp),
+                current_hp: toIntOrNull(char.currentHp),
+                ac: toIntOrNull(char.ac),
+                passive_perception: toIntOrNull(char.passivePerception),
+                spell_save_dc: toIntOrNull(char.spellSaveDC),
+                class_resources: char.classResources || null,
+                diseases: char.diseases || null,
+                currency: char.currency && typeof char.currency === 'object'
+                    ? {
+                        pp: toIntOrNull(char.currency.pp) ?? 0,
+                        gp: toIntOrNull(char.currency.gp) ?? 0,
+                        sp: toIntOrNull(char.currency.sp) ?? 0,
+                        cp: toIntOrNull(char.currency.cp) ?? 0
+                    }
+                    : { pp: 0, gp: 0, sp: 0, cp: 0 },
+                created_at: char.created_at || new Date().toISOString()
+            };
+        });
 
-        const { error } = await supabaseClient.from('party').upsert(dbCharacters);
+        const { error } = await supabaseClient
+            .from('party')
+            .upsert(dbCharacters, { onConflict: 'id' });
         if (error) throw error;
     } catch (error) {
-        console.error('Error saving party:', error);
+        console.error('Error saving party:', error?.message, error?.details, error?.hint, error);
     }
 }
 
@@ -145,7 +165,6 @@ async function addNewCharacter() {
         max_hp: 10,
         current_hp: 10,
         ac: 10,
-        guild_rank: 'F',
         currency: { pp: 0, gp: 0, sp: 0, cp: 0 }
     };
 
@@ -171,7 +190,6 @@ async function addNewCharacter() {
         maxHp: data.max_hp ?? 10,
         currentHp: data.current_hp ?? 10,
         ac: data.ac ?? 10,
-        guildRank: data.guild_rank || 'F',
         passivePerception: data.passive_perception ?? '',
         spellSaveDC: data.spell_save_dc ?? '',
         classResources: data.class_resources || '',
@@ -210,35 +228,17 @@ async function deleteCharacter(id) {
     }
 }
 
-window.updateCharacterRank = async (characterId, newRank) => {
-    try {
-        const char = party.find(c => String(c.id) === String(characterId));
-        if (char) char.guildRank = newRank;
-
-        const { error } = await supabaseClient
-            .from('party')
-            .update({ guild_rank: newRank, updated_at: new Date().toISOString() })
-            .eq('id', characterId);
-
-        if (error) throw error;
-        renderParty();
-    } catch (err) {
-        console.error("Error updating character guild rank:", err);
-        alert("Failed to update guild rank.");
-    }
-};
-
 window.updateCharCurrency = async (entityId, coinType, val) => {
     const char = party.find(c => String(c.id) === String(entityId));
     if (!char) return;
     if (typeof char.currency !== 'object' || char.currency === null) {
         char.currency = { pp: 0, gp: 0, sp: 0, cp: 0 };
     }
-    char.currency[coinType] = Math.max(0, parseInt(val) || 0);
+    char.currency[coinType] = Math.max(0, toIntOrNull(val) ?? 0);
 
     const { error } = await supabaseClient
         .from('party')
-        .update({ currency: char.currency, updated_at: new Date().toISOString() })
+        .update({ currency: char.currency })
         .eq('id', char.id);
 
     if (error) console.error('Error updating currency:', error);
@@ -253,8 +253,7 @@ const createField = (char, index, label, key, span, type = 'text', alwaysEditabl
 
     return `
         <div class="${span}" style="display:flex; flex-direction:column;">
-            <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase; margin-bottom: 2px;">${label}</label>
-            ${content}
+            <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase; margin-bottom: 2px;">${label}</label>${content}
         </div>
     `;
 };
@@ -271,14 +270,13 @@ const createDropdown = (char, index, label, key, span, options) => {
 
     return `
         <div class="${span}" style="display:flex; flex-direction:column;">
-            <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase; margin-bottom: 2px;">${label}</label>
-            ${content}
+            <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase; margin-bottom: 2px;">${label}</label>${content}
         </div>
     `;
 };
 
 const createXpBar = (char, index) => {
-    const xp = parseInt(char.xp || 0);
+    const xp = toIntOrNull(char.xp) ?? 0;
     const level = calculateLevel(xp);
     const progress = getXpProgress(xp);
     const nextXp = level < 20 ? XP_THRESHOLDS[level] : 'Max';
@@ -286,10 +284,10 @@ const createXpBar = (char, index) => {
     return `
         <div class="col-2" style="display:flex; flex-direction:column;">
             <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase;">Level ${level}</label>
-            <div class="xp-container" onclick="window.promptXp(${index}, ${xp})" title="Click to edit XP">
+            <div class="xp-container" onclick="window.promptXp(${index},${xp})" title="Click to edit XP">
                 <div class="xp-bar" style="width: ${progress}%"></div>
             </div>
-            <div class="xp-text">${xp} / ${nextXp} XP</div>
+            <div class="xp-text">${xp} /${nextXp} XP</div>
         </div>
     `;
 };
@@ -302,19 +300,19 @@ const createCurrencyUI = (char) => {
             <div class="currency-strip">
                 <div class="currency-field">
                     <label>PP</label>
-                    <input type="number" min="0" value="${curr.pp || 0}" onchange="window.updateCharCurrency('${char.id}', 'pp', this.value)">
+                    <input type="number" min="0" value="${curr.pp \vert{}\vert{} 0}" onchange="window.updateCharCurrency('${char.id}', 'pp', this.value)">
                 </div>
                 <div class="currency-field">
                     <label>GP</label>
-                    <input type="number" min="0" value="${curr.gp || 0}" onchange="window.updateCharCurrency('${char.id}', 'gp', this.value)">
+                    <input type="number" min="0" value="${curr.gp \vert{}\vert{} 0}" onchange="window.updateCharCurrency('${char.id}', 'gp', this.value)">
                 </div>
                 <div class="currency-field">
                     <label>SP</label>
-                    <input type="number" min="0" value="${curr.sp || 0}" onchange="window.updateCharCurrency('${char.id}', 'sp', this.value)">
+                    <input type="number" min="0" value="${curr.sp \vert{}\vert{} 0}" onchange="window.updateCharCurrency('${char.id}', 'sp', this.value)">
                 </div>
                 <div class="currency-field">
                     <label>CP</label>
-                    <input type="number" min="0" value="${curr.cp || 0}" onchange="window.updateCharCurrency('${char.id}', 'cp', this.value)">
+                    <input type="number" min="0" value="${curr.cp \vert{}\vert{} 0}" onchange="window.updateCharCurrency('${char.id}', 'cp', this.value)">
                 </div>
             </div>
         </div>
@@ -330,8 +328,6 @@ function renderParty() {
         return;
     }
 
-    const availableRanks = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS'];
-
     list.innerHTML = party.map((char, i) => {
         const isCaster = ['Artificer', 'Bard', 'Cleric', 'Druid', 'Paladin', 'Ranger', 'Sorcerer', 'Warlock', 'Wizard'].includes(char.cls);
         const toggleButton = char.isSaved
@@ -343,12 +339,6 @@ function renderParty() {
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 8px; flex-wrap: wrap;">
                 <h4 style="margin: 0; color: #5a0f0f; text-transform: uppercase; letter-spacing: 0.08em;">${char.characterName || 'New Character'}</h4>
                 <div style="display: flex; gap: 6px; align-items: center;">
-                    <div style="display: flex; align-items: center; gap: 4px; background: rgba(184,152,85,0.1); padding: 2px 6px; border: 1px solid #b89855; border-radius: 3px;">
-                        <span style="font-size: 0.65rem; font-weight: bold; color: #5a0f0f;">Rank:</span>
-                        <select onchange="window.updateCharacterRank('${char.id}', this.value)" style="font-size: 0.75rem; background: #fffbf0; border: none; cursor: pointer; font-weight: bold; color: #5a0f0f;">
-                            ${availableRanks.map(r => `<option value="${r}" ${(char.guildRank || 'F') === r ? 'selected' : ''}>${r}</option>`).join('')}
-                        </select>
-                    </div>
                     ${toggleButton}
                     <button onclick="window.removeChar(${i})" style="font-size: 0.65rem; padding: 4px 10px; cursor: pointer; text-transform: uppercase; background: #5a0f0f; color: #fffbf0; border: 1px solid #c92a2a;">Remove</button>
                 </div>
@@ -356,73 +346,8 @@ function renderParty() {
 
             <div class="grid-6">
                 ${createField(char, i, 'Character Name', 'characterName', 'col-2')}
-                ${createField(char, i, 'Player Name', 'playerName', 'col-2')}
-                ${createXpBar(char, i)}
+                ${createField(char, i, 'Player Name', 'playerName', 'col-2')}${createXpBar(char, i)}
 
-                ${createDropdown(char, i, 'Class', 'cls', 'col-3', CLASSES)}
-                ${createDropdown(char, i, 'Race', 'race', 'col-3', RACES)}
+                ${createDropdown(char, i, 'Class', 'cls', 'col-3', CLASSES)}${createDropdown(char, i, 'Race', 'race', 'col-3', RACES)}
 
-                ${createField(char, i, 'Max HP', 'maxHp', 'col-2', 'number')}
-                ${createField(char, i, 'Current HP', 'currentHp', 'col-2', 'number', true)}
-                ${createField(char, i, 'Armor Class', 'ac', 'col-2', 'number')}
-
-                ${createField(char, i, 'Passive Perception', 'passivePerception', 'col-3', 'number')}
-                ${isCaster ? createField(char, i, 'Spell Save DC', 'spellSaveDC', 'col-3', 'number') : `<div class="col-3"></div>`}
-
-                ${createCurrencyUI(char)}
-
-                <div class="col-6" style="margin-top: 6px;">
-                    <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase;">Diseases / Curses / Notes</label>
-                    <textarea onchange="window.updateChar(${i}, 'diseases', this.value)" style="width:100%; box-sizing:border-box; border:1px solid #d3c4a9; padding:5px; font-family:'Georgia', serif;" rows="2">${char.diseases || ''}</textarea>
-                </div>
-            </div>
-        </div>
-        `;
-    }).join('');
-}
-
-window.updateChar = async (index, key, value) => {
-    party[index][key] = value;
-    if (key === 'xp') {
-        party[index].level = calculateLevel(parseInt(value) || 0);
-    }
-    await saveParty();
-    if (key === 'cls' || key === 'xp') renderParty();
-};
-
-window.promptXp = async (index, currentXp) => {
-    const newXp = prompt("Enter new total Experience Points (XP):", currentXp);
-    if (newXp !== null && !isNaN(newXp)) {
-        party[index].xp = parseInt(newXp);
-        party[index].level = calculateLevel(parseInt(newXp) || 0);
-        await saveParty();
-        renderParty();
-    }
-};
-
-window.toggleSave = async (index) => {
-    party[index].isSaved = !party[index].isSaved;
-    await saveParty();
-    renderParty();
-};
-
-window.removeChar = async (index) => {
-    if (confirm('Remove this character?')) {
-        await deleteCharacter(party[index].id);
-    }
-};
-
-document.addEventListener('DOMContentLoaded', async () => {
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    if (session?.user) {
-        targetGmId = session.user.id;
-    }
-
-    const addBtn = document.getElementById('btn-add-char');
-    if (addBtn) addBtn.addEventListener('click', addNewCharacter);
-
-    const restBtn = document.getElementById('btn-long-rest');
-    if (restBtn) restBtn.addEventListener('click', performLongRest);
-
-    await fetchParty();
-});
+                ${createField(char, i, 'Max HP', 'maxHp', 'col-2', 'number')}${createField(char, i, 'Current HP', 'currentHp', 'col-
