@@ -346,7 +346,7 @@ function renderParty() {
                     <div style="display: flex; align-items: center; gap: 4px; background: rgba(184,152,85,0.1); padding: 2px 6px; border: 1px solid #b89855; border-radius: 3px;">
                         <span style="font-size: 0.65rem; font-weight: bold; color: #5a0f0f;">Rank:</span>
                         <select onchange="window.updateCharacterRank('${char.id}', this.value)" style="font-size: 0.75rem; background: #fffbf0; border: none; cursor: pointer; font-weight: bold; color: #5a0f0f;">
-                            ${availableRanks.map(r => `<option value="${r}" ${(char.guildRank \vert{}\vert{} 'F') === r ? 'selected' : ''}>${r}</option>`).join('')}
+                            ${availableRanks.map(r => `<option value="${r}" ${(char.guildRank || 'F') === r ? 'selected' : ''}>${r}</option>`).join('')}
                         </select>
                     </div>
                     ${toggleButton}
