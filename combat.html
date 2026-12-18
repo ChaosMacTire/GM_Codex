@@ -25,27 +25,13 @@
         #enemy-search, #enemy-qty, #enemy-init { width: 100%; box-sizing: border-box; }
         .init-input { width: 45px; background: #222; color: #e0d0c0; border: 1px solid #555; text-align: center; }
 
-        /* Master layout wrapping main container and sidebar outside of it */
         .master-layout {
-            display: flex;
-            gap: 25px;
-            align-items: flex-start;
-            max-width: 1550px;
+            max-width: 1200px;
             margin: 5px auto 20px auto;
-            padding: 0 10px 0 30px;
+            padding: 0 20px;
         }
         .main-tracker-content {
-            flex: 3.5;
-            min-width: 0;
-        }
-        .sidebar-inventory {
-            flex: 1;
-            min-width: 320px;
-            position: sticky;
-            top: 15px;
-            max-height: calc(100vh - 30px);
-            overflow-y: auto;
-            margin-top: 0;
+            width: 100%;
         }
     </style>
 </head>
@@ -82,10 +68,7 @@
         </nav>
     </header>
 
-    <!-- Master Layout Wrapper placing main content on the left and inventory sidebar on the right outside main container bounds -->
     <div class="master-layout">
-
-        <!-- Left Column: Main Container Content -->
         <main class="container main-tracker-content" style="margin: 0; max-width: none; width: auto;">
             <h2>Combat Tracker</h2>
             <div class="panel">
@@ -142,15 +125,6 @@
                 </div>
             </div>
         </main>
-
-        <!-- Right Column: Independent Sidebar Inventory Outside Main Container -->
-        <aside class="panel sidebar-inventory">
-            <h4 style="margin-top: 0; border-bottom: 1px solid var(--border-gold); padding-bottom: 5px;">Party & Group Inventories</h4>
-            <div id="party-inventory-container">
-                <p style="color: #666; font-style: italic;">Loading inventories...</p>
-            </div>
-        </aside>
-
     </div>
 
     <div id="conditionModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:2000; align-items:center; justify-content:center;">
