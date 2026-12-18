@@ -32,6 +32,14 @@ function toIntOrNull(val) {
     return Number.isNaN(n) ? null : n;
 }
 
+function escapeHtml(val) {
+    return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
 function calculateLevel(xp) {
     for (let i = XP_THRESHOLDS.length - 1; i >= 0; i--) {
         if (xp >= XP_THRESHOLDS[i]) return i + 1;
@@ -247,14 +255,13 @@ window.updateCharCurrency = async (entityId, coinType, val) => {
 const createField = (char, index, label, key, span, type = 'text', alwaysEditable = false) => {
     const isLocked = char.isSaved && !alwaysEditable;
     const rawValue = char[key] ?? '';
-    const escapedValue = String(rawValue).replace(/"/g, '&quot;');
-    const displayValue = rawValue !== ''
-        ? String(rawValue).replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const displayHtml = rawValue !== ''
+        ? escapeHtml(rawValue)
         : '<span style="color:#a89f91; font-style:italic;">—</span>';
 
     const content = isLocked
-        ? `<div style="background: rgba(0,0,0,0.05); padding: 4px 8px; min-height: 28px; border: 1px solid transparent; width: 100%; box-sizing: border-box; font-size: 0.85rem; color: #111;">${displayValue}</div>`
-        : `<input type="${type}" value="${escapedValue}" onchange="window.updateChar(${index}, '${key}', this.value)" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.7); border: 1px solid #d3c4a9; padding: 4px 6px; font-size: 0.85rem;">`;
+        ? `<div style="background: rgba(0,0,0,0.05); padding: 4px 8px; min-height: 28px; border: 1px solid transparent; width: 100%; box-sizing: border-box; font-size: 0.85rem; color: #111;">${displayHtml}</div>`
+        : `<input type="${type}" value="${escapeHtml(rawValue)}" onchange="window.updateChar(${index}, '${key}', this.value)" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.7); border: 1px solid #d3c4a9; padding: 4px 6px; font-size: 0.85rem;">`;
 
     return `
         <div class="${span}" style="display:flex; flex-direction:column;">
@@ -267,16 +274,21 @@ const createField = (char, index, label, key, span, type = 'text', alwaysEditabl
 const createDropdown = (char, index, label, key, span, options) => {
     const isLocked = char.isSaved;
     const value = char[key] || '';
+    const displayHtml = value
+        ? escapeHtml(value)
+        : '<span style="color:#a89f91; font-style:italic;">—</span>';
+
     const content = isLocked
-        ? `<div style="background: rgba(0,0,0,0.05); padding: 4px 8px; min-height: 28px; border: 1px solid transparent; width: 100%; box-sizing: border-box; font-size: 0.85rem; color: #111;">${value || '<span style="color:#a89f91; font-style:italic;">—</span>'}</div>`
+        ? `<div style="background: rgba(0,0,0,0.05); padding: 4px 8px; min-height: 28px; border: 1px solid transparent; width: 100%; box-sizing: border-box; font-size: 0.85rem; color: #111;">${displayHtml}</div>`
         : `<select onchange="window.updateChar(${index}, '${key}', this.value)" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.7); border: 1px solid #d3c4a9; padding: 4px 6px; font-size: 0.85rem;">
             <option value="">— Select —</option>
-            ${options.map(opt => `<option value="${opt}" ${value === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+            ${options.map(opt => `<option value="${escapeHtml(opt)}" ${value === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
            </select>`;
 
     return `
         <div class="${span}" style="display:flex; flex-direction:column;">
-            <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase; margin-bottom: 2px;">${label}</label>${content}
+            <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase; margin-bottom: 2px;">${label}</label>
+            ${content}
         </div>
     `;
 };
@@ -290,10 +302,10 @@ const createXpBar = (char, index) => {
     return `
         <div class="col-2" style="display:flex; flex-direction:column;">
             <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase;">Level ${level}</label>
-            <div class="xp-container" onclick="window.promptXp(${index},${xp})" title="Click to edit XP">
+            <div class="xp-container" onclick="window.promptXp(${index}, ${xp})" title="Click to edit XP">
                 <div class="xp-bar" style="width: ${progress}%"></div>
             </div>
-            <div class="xp-text">${xp} /${nextXp} XP</div>
+            <div class="xp-text">${xp} / ${nextXp} XP</div>
         </div>
     `;
 };
@@ -306,19 +318,19 @@ const createCurrencyUI = (char) => {
             <div class="currency-strip">
                 <div class="currency-field">
                     <label>PP</label>
-                    <input type="number" min="0" value="${curr.pp \vert{}\vert{} 0}" onchange="window.updateCharCurrency('${char.id}', 'pp', this.value)">
+                    <input type="number" min="0" value="${curr.pp || 0}" onchange="window.updateCharCurrency('${char.id}', 'pp', this.value)">
                 </div>
                 <div class="currency-field">
                     <label>GP</label>
-                    <input type="number" min="0" value="${curr.gp \vert{}\vert{} 0}" onchange="window.updateCharCurrency('${char.id}', 'gp', this.value)">
+                    <input type="number" min="0" value="${curr.gp || 0}" onchange="window.updateCharCurrency('${char.id}', 'gp', this.value)">
                 </div>
                 <div class="currency-field">
                     <label>SP</label>
-                    <input type="number" min="0" value="${curr.sp \vert{}\vert{} 0}" onchange="window.updateCharCurrency('${char.id}', 'sp', this.value)">
+                    <input type="number" min="0" value="${curr.sp || 0}" onchange="window.updateCharCurrency('${char.id}', 'sp', this.value)">
                 </div>
                 <div class="currency-field">
                     <label>CP</label>
-                    <input type="number" min="0" value="${curr.cp \vert{}\vert{} 0}" onchange="window.updateCharCurrency('${char.id}', 'cp', this.value)">
+                    <input type="number" min="0" value="${curr.cp || 0}" onchange="window.updateCharCurrency('${char.id}', 'cp', this.value)">
                 </div>
             </div>
         </div>
@@ -343,7 +355,7 @@ function renderParty() {
         return `
         <div class="party-card">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 8px; flex-wrap: wrap;">
-                <h4 style="margin: 0; color: #5a0f0f; text-transform: uppercase; letter-spacing: 0.08em;">${char.characterName || 'New Character'}</h4>
+                <h4 style="margin: 0; color: #5a0f0f; text-transform: uppercase; letter-spacing: 0.08em;">${escapeHtml(char.characterName || 'New Character')}</h4>
                 <div style="display: flex; gap: 6px; align-items: center;">
                     ${toggleButton}
                     <button onclick="window.removeChar(${i})" style="font-size: 0.65rem; padding: 4px 10px; cursor: pointer; text-transform: uppercase; background: #5a0f0f; color: #fffbf0; border: 1px solid #c92a2a;">Remove</button>
@@ -352,8 +364,73 @@ function renderParty() {
 
             <div class="grid-6">
                 ${createField(char, i, 'Character Name', 'characterName', 'col-2')}
-                ${createField(char, i, 'Player Name', 'playerName', 'col-2')}${createXpBar(char, i)}
+                ${createField(char, i, 'Player Name', 'playerName', 'col-2')}
+                ${createXpBar(char, i)}
 
-                ${createDropdown(char, i, 'Class', 'cls', 'col-3', CLASSES)}${createDropdown(char, i, 'Race', 'race', 'col-3', RACES)}
+                ${createDropdown(char, i, 'Class', 'cls', 'col-3', CLASSES)}
+                ${createDropdown(char, i, 'Race', 'race', 'col-3', RACES)}
 
-                ${createField(char, i, 'Max HP', 'maxHp', 'col-2', 'number')}${createField(char, i, 'Current HP', 'currentHp', 'col-
+                ${createField(char, i, 'Max HP', 'maxHp', 'col-2', 'number')}
+                ${createField(char, i, 'Current HP', 'currentHp', 'col-2', 'number', true)}
+                ${createField(char, i, 'Armor Class', 'ac', 'col-2', 'number')}
+
+                ${createField(char, i, 'Passive Perception', 'passivePerception', 'col-3', 'number')}
+                ${isCaster ? createField(char, i, 'Spell Save DC', 'spellSaveDC', 'col-3', 'number') : `<div class="col-3"></div>`}
+
+                ${createCurrencyUI(char)}
+
+                <div class="col-6" style="margin-top: 6px;">
+                    <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase;">Diseases / Curses / Notes</label>
+                    <textarea onchange="window.updateChar(${i}, 'diseases', this.value)" style="width:100%; box-sizing:border-box; border:1px solid #d3c4a9; padding:5px; font-family:'Georgia', serif;" rows="2">${escapeHtml(char.diseases || '')}</textarea>
+                </div>
+            </div>
+        </div>
+        `;
+    }).join('');
+}
+
+window.updateChar = async (index, key, value) => {
+    party[index][key] = value;
+    if (key === 'xp') {
+        party[index].level = calculateLevel(toIntOrNull(value) ?? 0);
+    }
+    await saveParty();
+    if (key === 'cls' || key === 'xp') renderParty();
+};
+
+window.promptXp = async (index, currentXp) => {
+    const newXp = prompt("Enter new total Experience Points (XP):", currentXp);
+    if (newXp !== null && !Number.isNaN(parseInt(newXp, 10))) {
+        party[index].xp = parseInt(newXp, 10);
+        party[index].level = calculateLevel(party[index].xp);
+        await saveParty();
+        renderParty();
+    }
+};
+
+window.toggleSave = async (index) => {
+    party[index].isSaved = !party[index].isSaved;
+    await saveParty();
+    renderParty();
+};
+
+window.removeChar = async (index) => {
+    if (confirm('Remove this character?')) {
+        await deleteCharacter(party[index].id);
+    }
+};
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session?.user) {
+        targetGmId = session.user.id;
+    }
+
+    const addBtn = document.getElementById('btn-add-char');
+    if (addBtn) addBtn.addEventListener('click', addNewCharacter);
+
+    const restBtn = document.getElementById('btn-long-rest');
+    if (restBtn) restBtn.addEventListener('click', performLongRest);
+
+    await fetchParty();
+});
