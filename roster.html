@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guild Roster | The Game Master's Codex</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="css/global.css">
+    <style>
+        .roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px; margin-top: 20px; }
+        .roster-card { background: #fffbf0; border: 1px solid #d3c4a9; padding: 15px; border-top: 4px solid #b89855; cursor: pointer; transition: transform 0.2s; position: relative; }
+        .roster-card:hover { transform: translateY(-3px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        .roster-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #d3c4a9; padding-bottom: 10px; margin-bottom: 20px; }
+        
+        .rank-badge { display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-family: 'Georgia', serif; border-radius: 4px; border: 1px solid; }
+        .badge-md { width: 40px; height: 40px; font-size: 1.2rem; }
+        .badge-xl { width: 80px; height: 80px; font-size: 2.5rem; margin: 0 auto 10px auto; }
+        
+        .progress-bg { background: #e0d0a7; height: 12px; border-radius: 6px; overflow: hidden; border: 1px solid #c0b080; margin-top: 5px; }
+        .progress-fill { height: 100%; background: #b89855; transition: width 0.5s ease, background-color 0.5s ease; }
+        .progress-fill.filling { background: #228b22; }
+        
+        .btn { background: #b89855; color: white; border: none; padding: 8px 15px; cursor: pointer; font-family: 'Georgia', serif; text-transform: uppercase; font-size: 0.8rem; }
+        .btn:hover { background: #a08040; }
+        .btn-outline { background: transparent; color: #5a0f0f; border: 1px solid #5a0f0f; }
+        .btn-outline:hover { background: #5a0f0f; color: #fffbf0; }
+        .btn-rankup { background: #228b22; width: 100%; margin-top: 10px; font-weight: bold; font-size: 0.9rem; animation: pulse 2s infinite; }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.8; background: #1e7a1e; }
+            100% { opacity: 1; }
+        }
+
+        .quest-box { border: 1px solid #d3c4a9; background: rgba(0,0,0,0.02); text-align: center; padding: 10px; border-radius: 4px; }
+        .quest-controls { display: flex; justify-content: center; gap: 5px; margin-top: 5px; }
+        .quest-btn { width: 24px; height: 24px; background: #e0d0a7; border: 1px solid #c0b080; cursor: pointer; font-weight: bold; color: #333; }
+        .quest-btn:hover { background: #d3c4a9; }
+        
+        .inv-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee; background: rgba(255,255,255,0.5); margin-bottom: 4px; }
+        
+        /* Fixed Modal Styles */
+        #createModal {    
+            display: none;    
+            position: fixed;    
+            top: 0;    
+            left: 0;    
+            width: 100%;    
+            height: 100%;    
+            background: rgba(0,0,0,0.7);    
+            z-index: 2000;    
+            align-items: center;    
+            justify-content: center;    
+        }
+        #createModal.active {
+            display: flex !important;
+        }
+        .modal-content {    
+            background: #fffbf0;    
+            border: 2px solid #b89855;    
+            padding: 25px;    
+            width: 90%;    
+            max-width: 400px;    
+            color: #222;    
+            position: relative;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; font-size: 0.8rem; text-transform: uppercase; color: #887855; margin-bottom: 5px; }
+        .form-group input, .form-group select { width: 100%; padding: 8px; border: 1px solid #d3c4a9; background: white; box-sizing: border-box; }
+    </style>
+</head>
+<body class="parchment-bg">
+    <script>
+        // Campaign scope enforcement
+        if (sessionStorage.getItem('trigger_campaign_switch_clear') === 'true') {
+            document.querySelectorAll('input:not([type="hidden"]), textarea').forEach(el => el.value = '');
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key && !['spells', 'monsters', 'items', 'supabase'].some(term => key.toLowerCase().includes(term))) {
+                    localStorage.removeItem(key);
+                }
+            }
+            sessionStorage.removeItem('trigger_campaign_switch_clear');
+        }
+        
+        const activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        if (!activeCampaignId) {
+            alert("No active campaign selected. Redirecting to home.");
+            window.location.href = 'index.html';
+        }
+    </script>
+
+    <header class="master-header">
+        <h1 class="site-title">THE GAME MASTER'S CODEX</h1>
+        <div class="site-subtitle">C O M B A T &nbsp;•&nbsp; S P E L L S &nbsp;•&nbsp; L O R E &nbsp;•&nbsp; F A T E</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="quests.html">Quests</a>
+            <a href="roster.html" class="active">Roster</a>
+            <a href="party.html">Party</a>
+            <a href="whispers.html">Whispers</a>
+            <a href="combat.html">Combat</a>
+            <a href="spells.html">Spells</a>
+            <a href="monsters.html">Monsters</a>
+            <a href="items.html">Items</a>
+            <a href="stores.html">Stores</a>
+            <a href="plot.html">Plot</a>
+            <a href="world.html">World</a>
+        </nav>
+    </header>
+
+    <main class="container" id="app-root">
+        <!-- Rendered by JS -->
+    </main>
+
+    <!-- Create Adventurer Modal -->
+    <div id="createModal">
+        <div class="modal-content">
+            <h3 style="margin-top:0; border-bottom: 1px solid #d3c4a9; padding-bottom: 10px; color: #5a0f0f;">Register Adventurer</h3>
+            <input type="hidden" id="adv-party-id">
+            <div class="form-group" style="background: rgba(184, 152, 85, 0.1); padding: 10px; border: 1px solid #b89855;">
+                <label>Import from Party (Optional)</label>
+                <select id="import-party" onchange="window.handlePartyImport()">
+                    <option value="">— Select Party Member —</option>
+                </select>
+            </div>
+            
+            <div style="text-align: center; margin: 15px 0; color: #887855; font-size: 0.8rem; text-transform: uppercase; font-weight: bold;">
+                - OR Create From Scratch -
+            </div>
+
+            <div class="form-group">
+                <label>Name</label>
+                <input type="text" id="adv-name" placeholder="Adventurer Name">
+            </div>
+            <div class="form-group">
+                <label>Class</label>
+                <select id="adv-class">
+                    <option value="">— Select Class —</option>
+                    <option value="Artificer">Artificer</option>
+                    <option value="Barbarian">Barbarian</option>
+                    <option value="Bard">Bard</option>
+                    <option value="Cleric">Cleric</option>
+                    <option value="Druid">Druid</option>
+                    <option value="Fighter">Fighter</option>
+                    <option value="Monk">Monk</option>
+                    <option value="Paladin">Paladin</option>
+                    <option value="Ranger">Ranger</option>
+                    <option value="Rogue">Rogue</option>
+                    <option value="Sorcerer">Sorcerer</option>
+                    <option value="Warlock">Warlock</option>
+                    <option value="Wizard">Wizard</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Level</label>
+                <input type="number" id="adv-level" value="1" min="1" max="20">
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-top: 20px;">
+                <button class="btn btn-outline" onclick="window.closeCreateModal()">Cancel</button>
+                <button class="btn" onclick="window.saveNewAdventurer()">Save Adventurer</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/roster.js"></script>
+    <script type="module" src="js/auth.js"></script>
+</body>
+</html>

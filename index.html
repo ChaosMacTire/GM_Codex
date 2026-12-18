@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>The Game Master's Codex</title>
+	<link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="css/global.css">
+    <style>
+        .codex-dashboard { max-width: 900px; margin: 40px auto; padding: 20px; position: relative; }
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; margin-top: 25px; }
+        .dashboard-card { background: rgba(255, 255, 255, 0.6); border: 1px solid var(--border-gold, #d3c4a9); padding: 20px; border-radius: 4px; border-top: 3px solid #b89855; transition: transform 0.2s, box-shadow 0.2s; display: flex; flex-direction: column; justify-content: space-between; }
+        .dashboard-card:hover { transform: translateY(-3px); box-shadow: 0 6px 12px rgba(0,0,0,0.1); }
+        .dashboard-card h3 { margin-top: 0; color: #5a0f0f; border-bottom: 1px solid #d3c4a9; padding-bottom: 8px; text-transform: uppercase; font-size: 1.1rem; letter-spacing: 0.05em; }
+        .dashboard-card p { font-size: 0.9rem; color: #443; line-height: 1.4; margin-bottom: 15px; }
+        .dashboard-card a { align-self: flex-start; background: #b89855; color: white; padding: 6px 14px; text-decoration: none; border-radius: 3px; font-size: 0.85rem; font-weight: bold; text-transform: uppercase; }
+        .dashboard-card a:hover { background: #967842; }
+        .btn-gold { 
+            background: linear-gradient(to bottom right, #d4b583, #9e7b45); 
+            border: 1px solid #6b5028; 
+            color: #1a140d; 
+            padding: 6px 12px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            border-radius: 3px; 
+            text-transform: uppercase; 
+            font-size: 0.75rem; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        .btn-gold:hover { background: #b89855; color: white; }
+    </style>
+</head>
+<body class="parchment-bg">
+
+<main class="container codex-dashboard">
+    <!-- GM Auth Container placed at top left -->
+    <div id="gm-auth-container" style="position: absolute; top: 15px; left: 20px; z-index: 10;">
+        <div id="gm-user-info" style="font-size: 0.8rem; color: #443; display: none; background: rgba(255,255,255,0.7); padding: 5px 10px; border: 1px solid #d3c4a9; border-radius: 3px;">
+            GM: <span id="gm-user-email" style="font-weight: bold; color: #5a0f0f;"></span>
+            <button type="button" onclick="window.gmLogout()" style="background: #8b3a3a; color: white; border: none; padding: 2px 6px; border-radius: 3px; cursor: pointer; font-size: 0.65rem; margin-left: 6px;">Sign Out</button>
+        </div>
+        <button type="button" id="gm-login-btn" onclick="window.gmLogin()" class="btn-gold" style="display: none;">
+            🔐 GM Sign-In
+        </button>
+    </div>
+
+    <div class="page-header" style="text-align: center; margin-top: 15px;">
+        <h2>WELCOME TO THE CODEX</h2>
+        <p style="color: #666; font-style: italic; margin-top: 5px;">Your central command hub for campaign management, rules, combat, and lore.</p>
+    </div>
+
+    <!-- Home Page Campaign Selector Panel with Load, Rename & Delete options -->
+    <div class="panel" style="background: rgba(238, 222, 204, 0.7); border: 1px solid #b59b7e; padding: 20px; border-radius: 4px; box-shadow: 0 4px 15px rgba(0,0,0,0.15); margin-top: 25px; text-align: center;">
+        <h3 style="margin-top: 0; color: #4a2e12; border-bottom: 1px solid #b59b7e; padding-bottom: 6px; margin-bottom: 12px; text-transform: uppercase; font-size: 1rem;">🗺️ Select Campaign World</h3>
+        <p style="font-style: italic; color: #554433; font-size: 0.85rem; margin-bottom: 12px;">Choose your active campaign realm and load it into the Codex:</p>
+        
+        <div style="display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap;">
+            <select id="index-campaign-select" style="padding: 8px 12px; background: #f4ebd0; border: 1px solid #b59b7e; border-radius: 4px; font-family: 'Georgia', serif; color: #3b3126; font-size: 0.9rem; min-width: 220px; cursor: pointer;">
+                <option value="">Loading campaigns...</option>
+            </select>
+            <button type="button" onclick="window.loadActiveCampaign()" class="btn-gold" style="background: #2e7d32; color: white;">Load Campaign</button>
+            <button type="button" onclick="window.renameActiveCampaign()" class="btn-gold" style="background: #6b5028; color: #f4ebd0;">Rename</button>
+            <button type="button" onclick="window.deleteActiveCampaign()" class="btn-gold" style="background: #8b3a3a; color: white;">Delete</button>
+            <button type="button" onclick="window.createNewIndexCampaign()" class="btn-gold">+ New Campaign</button>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="dashboard-card">
+            <div>
+                <h3>Quests</h3>
+                <p>Track active adventures, side quests, objectives, and campaign progress.</p>
+            </div>
+            <a href="quests.html">Open Quests</a>
+        </div>
+
+        <div class="dashboard-card">
+            <div>
+                <h3>Roster</h3>
+                <p>Manage guild ranks, tracked player progression, levels, and earned history.</p>
+            </div>
+            <a href="roster.html">Open Roster</a>
+        </div>
+
+        <div class="dashboard-card">
+            <div>
+                <h3>Party</h3>
+                <p>View character sheets, stats, active inventories, shared party stashes, and resources.</p>
+            </div>
+            <a href="party.html">Open Party</a>
+        </div>
+
+		<div class="dashboard-card">
+            <div>
+                <h3>Whispers</h3>
+                <p>Send whispers to your players to provide world building and narrative that your players can introduce.</p>
+            </div>
+            <a href="whispers.html">Open Whispers</a>
+        </div>
+
+        <div class="dashboard-card">
+            <div>
+                <h3>Combat</h3>
+                <p>Run initiative trackers, manage enemy stats, generate dynamic monster loot, and handle combat drops.</p>
+            </div>
+            <a href="combat.html">Open Combat</a>
+        </div>
+
+        <div class="dashboard-card">
+            <div>
+                <h3>Spells</h3>
+                <p>Browse the full 5e spellbook compendium, schools, classes, and spell details.</p>
+            </div>
+            <a href="spells.html">Open Spells</a>
+        </div>
+
+        <div class="dashboard-card">
+            <div>
+                <h3>Monsters</h3>
+                <p>Access creature stat blocks, challenge ratings, actions, and combat reference info.</p>
+            </div>
+            <a href="monsters.html">Open Monsters</a>
+        </div>
+
+        <div class="dashboard-card">
+            <div>
+                <h3>Items</h3>
+                <p>Explore gear, weapons, armor, magical artifacts, rarity filters, and item values.</p>
+            </div>
+            <a href="items.html">Open Items</a>
+        </div>
+
+        <div class="dashboard-card">
+            <div>
+                <h3>Stores</h3>
+                <p>Generate authentic stock for 12 different merchant types with weighted rarities and direct party stash purchasing.</p>
+            </div>
+            <a href="stores.html">Open Stores</a>
+        </div>
+
+        <div class="dashboard-card">
+            <div>
+                <h3>Plot</h3>
+                <p>Organize campaign storylines, major plot points, factions, and narrative notes.</p>
+            </div>
+            <a href="plot.html">Open Plot</a>
+        </div>
+
+        <div class="dashboard-card">
+            <div>
+                <h3>World</h3>
+                <p>Reference world-building notes, locations, geography, and regional lore.</p>
+            </div>
+            <a href="world.html">Open World</a>
+        </div>
+    </div>
+</main>
+
+<script type="module">
+    import { supabaseClient as supabase } from './supabaseClient.js';
+
+    window.gmLogin = async () => {
+        const { error } = await supabase.auth.signInWithOAuth({
+            provider: 'google',
+            options: { redirectTo: window.location.href }
+        });
+        if (error) alert("GM Login error: " + error.message);
+    };
+
+    window.gmLogout = async () => {
+        await supabase.auth.signOut();
+        sessionStorage.removeItem('active_campaign_id');
+        location.reload();
+    };
+
+    async function checkGmAuthState() {
+        const { data: { session } } = await supabase.auth.getSession();
+        const loginBtn = document.getElementById('gm-login-btn');
+        const userInfo = document.getElementById('gm-user-info');
+        const userEmailSpan = document.getElementById('gm-user-email');
+
+        if (!loginBtn || !userInfo) return;
+
+        if (session) {
+            loginBtn.style.display = 'none';
+            userInfo.style.display = 'inline-block';
+            if (userEmailSpan) userEmailSpan.innerText = session.user.email;
+            window.loadHomeCampaigns(session.user.id);
+        } else {
+            loginBtn.style.display = 'inline-block';
+            userInfo.style.display = 'none';
+            const selectEl = document.getElementById('index-campaign-select');
+            if (selectEl) selectEl.innerHTML = '<option value="">Sign in to view campaigns</option>';
+        }
+    }
+
+    window.loadHomeCampaigns = async function(userId) {
+        const selectEl = document.getElementById('index-campaign-select');
+        if (!selectEl) return;
+
+        const { data: campaigns, error } = await supabase
+            .from('campaigns')
+            .select('*')
+            .eq('user_id', userId)
+            .order('updated_at', { ascending: false });
+
+        if (error || !campaigns || campaigns.length === 0) {
+            selectEl.innerHTML = '<option value="">No Campaigns Found - Create One Below</option>';
+            return;
+        }
+
+        let activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        if (!activeCampaignId || !campaigns.some(c => c.id == activeCampaignId)) {
+            activeCampaignId = campaigns[0].id;
+            sessionStorage.setItem('active_campaign_id', activeCampaignId);
+        }
+
+        selectEl.innerHTML = campaigns.map(c => `
+            <option value="${c.id}" ${c.id == activeCampaignId ? 'selected' : ''}>${c.title || 'Untitled Campaign'}</option>
+        `).join('');
+    };
+
+    // --- UPDATED: Safe Clear Logic applied directly here ---
+    window.loadActiveCampaign = function() {
+        const selectEl = document.getElementById('index-campaign-select');
+        if (!selectEl || !selectEl.value) {
+            alert("Please select a campaign first.");
+            return;
+        }
+
+        const chosenId = selectEl.value;
+        const chosenTitle = selectEl.options[selectEl.selectedIndex].text;
+
+        // SAFE CLEAR: Delete old campaign local storage, but protect the 'sb-' auth tokens
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+            const key = localStorage.key(i);
+            if (key && !key.startsWith('sb-')) {
+                localStorage.removeItem(key);
+            }
+        }
+
+        sessionStorage.setItem('active_campaign_id', chosenId);
+        
+        // Remove the time-bomb so other pages don't wipe local storage
+        sessionStorage.removeItem('trigger_campaign_switch_clear'); 
+
+        alert(`Successfully loaded campaign: "${chosenTitle}"!`);
+        window.location.reload();
+    };
+
+    // --- UPDATED: Safe Clear Logic applied directly here ---
+    window.createNewIndexCampaign = async function() {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) { alert("Please sign in first."); return; }
+
+        const campaignTitle = prompt("Enter new campaign title:", "New Campaign Realm");
+        if (!campaignTitle) return;
+
+        const { data, error } = await supabase
+            .from('campaigns')
+            .insert([{ user_id: user.id, title: campaignTitle, session_notes: [] }])
+            .select()
+            .single();
+
+        if (error) { alert("Error creating campaign: " + error.message); return; }
+
+        // SAFE CLEAR: Delete old campaign local storage, but protect the 'sb-' auth tokens
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+            const key = localStorage.key(i);
+            if (key && !key.startsWith('sb-')) {
+                localStorage.removeItem(key);
+            }
+        }
+
+        sessionStorage.setItem('active_campaign_id', data.id);
+        
+        // Remove the time-bomb so other pages don't wipe local storage
+        sessionStorage.removeItem('trigger_campaign_switch_clear');
+
+        alert("Campaign created and set to active!");
+        window.loadHomeCampaigns(user.id);
+    };
+
+    window.renameActiveCampaign = async function() {
+        const selectEl = document.getElementById('index-campaign-select');
+        if (!selectEl || !selectEl.value) { alert("No campaign selected."); return; }
+
+        const campaignId = selectEl.value;
+        const currentTitle = selectEl.options[selectEl.selectedIndex].text;
+        const newTitle = prompt("Enter new campaign title:", currentTitle);
+        if (!newTitle || newTitle.trim() === "") return;
+
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const { error } = await supabase
+            .from('campaigns')
+            .update({ title: newTitle.trim(), updated_at: new Date() })
+            .eq('id', campaignId);
+
+        if (error) alert("Error renaming campaign: " + error.message);
+        else { alert("Campaign renamed successfully!"); window.loadHomeCampaigns(user.id); }
+    };
+
+    window.deleteActiveCampaign = async function() {
+        const selectEl = document.getElementById('index-campaign-select');
+        if (!selectEl || !selectEl.value) { alert("No campaign selected."); return; }
+
+        const campaignId = selectEl.value;
+        const campaignTitle = selectEl.options[selectEl.selectedIndex].text;
+
+        const confirmed = confirm(`⚠️ WARNING: Are you sure you want to permanently delete the campaign "${campaignTitle}"?`);
+        if (!confirmed) return;
+
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const { error } = await supabase
+            .from('campaigns')
+            .delete()
+            .eq('id', campaignId)
+            .eq('user_id', user.id);
+
+        if (error) alert("Error deleting campaign: " + error.message);
+        else {
+            alert(`Campaign "${campaignTitle}" has been successfully deleted.`);
+            sessionStorage.removeItem('active_campaign_id');
+            window.loadHomeCampaigns(user.id);
+        }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => { checkGmAuthState(); });
+</script>
+
+</body>
+</html>

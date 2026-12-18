@@ -1,0 +1,23 @@
+/* File: css/items.css */
+/* Purpose: Specific layout for the Items Database */
+
+.item-layout { display: grid; grid-template-columns: 300px 5px 1fr; height: 600px; max-width: 1200px; margin: 0 auto; overflow: hidden; }
+.item-sidebar { display: flex; flex-direction: column; overflow-y: auto; padding-right: 5px; }
+.item-display { overflow-y: auto; border: 1px solid var(--border-ink); }
+.item-divider { background-color: var(--border-gold); width: 5px; }
+.item-list { flex: 1; overflow-y: auto; padding-right: 10px; border-top: 1px solid var(--border-ink); }
+.item-content-wrapper { max-width: 65%; margin: 0 auto; padding-bottom: 50px; padding-top: 20px; }
+
+/* The individual item in the sidebar list */
+.item-entry { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; }
+.item-entry:hover { background: #f0f0f0; }
+
+/* Search and Filters specific to Items */
+#itemSearchInput { margin-bottom: 15px; padding: 10px; border: 1px solid var(--border-ink); }
+.item-filter-buttons { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 15px; }
+.item-filter-buttons button { padding: 4px 8px; background: var(--bg-parchment); border: 1px solid var(--border-ink); cursor: pointer; font-size: 11px; }
+.item-filter-buttons button:hover { background: #e0d8c3; }
+
+/* Tables Pop up */
+.table-popup { color: var(--text-gold); text-decoration: underline; cursor: help; }
+#table-popup-box { position: absolute; background: var(--bg-parchment); border: 1px solid var(--border-gold); padding: 10px; z-index: 1000; box-shadow: 5px 5px 15px rgba(0,0,0,0.5); font-size: 0.8rem; color: var(--text-ink); max-width: 300px; }

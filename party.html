@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Party | The Game Master's Codex</title>
+	<link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="css/global.css">
+    <!-- Assuming Tailwind is loaded, but including manual fallback grid classes just in case -->
+    <style>
+        .party-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 20px; margin-top: 20px; }
+        .party-card { background: #fffbf0; border: 1px solid #d3c4a9; padding: 15px; position: relative; border-top: 3px solid #b89855; }
+        .party-header { display: flex; align-items: center; gap: 10px; border-bottom: 2px solid #d3c4a9; padding-bottom: 10px; }
+        .btn-add { background: #b89855; color: white; border: none; padding: 8px 15px; cursor: pointer; }
+        
+        /* Grid Helpers */
+        .grid-6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+        .col-2 { grid-column: span 2; }
+        .col-3 { grid-column: span 3; }
+        .col-6 { grid-column: span 6; }
+        
+        /* XP Bar Styling */
+        .xp-container { cursor: pointer; position: relative; height: 8px; background: #e0d0a7; border-radius: 4px; overflow: hidden; margin-top: 5px; border: 1px solid #c0b080;}
+        .xp-bar { height: 100%; background: #b89855; transition: width 0.3s ease; }
+        .xp-text { font-size: 0.55rem; text-align: center; margin-top: 2px; color: #887855; }
+    </style>
+</head>
+<body class="parchment-bg">
+    <script>
+        // Campaign scope enforcement
+        if (sessionStorage.getItem('trigger_campaign_switch_clear') === 'true') {
+            document.querySelectorAll('input:not([type="hidden"]), textarea').forEach(el => el.value = '');
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key && !['spells', 'monsters', 'items', 'supabase'].some(term => key.toLowerCase().includes(term))) {
+                    localStorage.removeItem(key);
+                }
+            }
+            sessionStorage.removeItem('trigger_campaign_switch_clear');
+        }
+        
+        const activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        if (!activeCampaignId) {
+            alert("No active campaign selected. Redirecting to home.");
+            window.location.href = 'index.html';
+        }
+    </script>
+
+    <header class="master-header">
+        <h1 class="site-title">THE GAME MASTER'S CODEX</h1>
+        <div class="site-subtitle">C O M B A T &nbsp;•&nbsp; S P E L L S &nbsp;•&nbsp; L O R E &nbsp;•&nbsp; F A T E</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="quests.html">Quests</a>
+            <a href="roster.html">Roster</a>
+            <a href="party.html" class="active">Party</a>
+			<a href="whispers.html">Whispers</a>
+            <a href="combat.html">Combat</a>
+            <a href="spells.html">Spells</a>
+            <a href="monsters.html">Monsters</a>
+            <a href="items.html">Items</a>
+            <a href="stores.html">Stores</a>
+            <a href="plot.html">Plot</a>
+            <a href="world.html">World</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        <div class="party-header">
+            <h1>PARTY</h1>
+            <button id="btn-long-rest" class="btn-primary">LONG REST</button>
+            <button id="btn-add-char" class="btn-add">+ ADD CHARACTER</button>
+        </div>
+
+        <!-- Shared Party Inventory Section -->
+        <div class="panel" style="background: var(--bg-parchment, #fffbf0); border: 1px solid var(--border-gold, #d3c4a9); padding: 15px; margin: 20px 0;">
+            <h3 style="margin-top: 0; border-bottom: 1px solid var(--border-gold, #d3c4a9); padding-bottom: 5px;">Shared Party Stash & Inventory</h3>
+            <div style="display: flex; gap: 10px; margin-bottom: 15px; align-items: center;">
+                <input type="text" id="party-item-search" placeholder="Item Name" style="flex: 2; padding: 5px; background: rgba(255,255,255,0.5); border: 1px solid #d3c4a9;">
+                <input type="text" id="party-item-type" placeholder="Type (e.g. Gear)" style="flex: 1; padding: 5px; background: rgba(255,255,255,0.5); border: 1px solid #d3c4a9;">
+                <input type="text" id="party-item-value" placeholder="Value (e.g. 10 gp)" style="flex: 1; padding: 5px; background: rgba(255,255,255,0.5); border: 1px solid #d3c4a9;">
+                <input type="number" id="party-item-weight" placeholder="Weight (lbs)" step="0.1" style="width: 90px; padding: 5px; background: rgba(255,255,255,0.5); border: 1px solid #d3c4a9;">
+                <button type="button" onclick="window.addPartyInventoryItem()" class="btn-primary" style="padding: 6px 12px; cursor: pointer;">+ Add Item</button>
+            </div>
+            <div id="party-global-inventory-container">
+                <p style="color: #666; font-style: italic;">Loading party inventory...</p>
+            </div>
+        </div>
+
+        <div id="party-list" class="party-grid">
+            <!-- Cards injected here -->
+        </div>
+    </main>
+
+    <!-- Condition Modal -->
+    <div id="conditionModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:2000; align-items:center; justify-content:center;">
+        <div style="background:#2b2620; border:1px solid #c5a16a; color:#e0d0c0; width:80%; max-width:600px; padding:20px; position:relative; max-height: 80vh; overflow-y: auto;">
+            <span onclick="document.getElementById('conditionModal').style.display='none'" style="position:absolute; top:10px; right:10px; cursor:pointer; font-weight: bold;">Close [X]</span>
+            <h3 id="modalTitle" style="border-bottom:1px solid #c5a16a; padding-bottom:10px; color: #fdf1dc;"></h3>
+            <div id="modalBody" style="font-family: 'Georgia', serif;"></div>
+        </div>
+    </div>
+
+    <script type="module" src="js/party.js"></script>
+    <script type="module" src="js/auth.js"></script>
+    
+    <!-- Item Detail Modal for Party Page -->
+    <div id="partyItemModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:3000; align-items:center; justify-content:center;">
+        <div style="background:#fffbf0; border:1px solid #c5a16a; color:#2b2620; width:90%; max-width:450px; padding:20px; position:relative; border-radius: 4px;">
+            <span onclick="window.closePartyItemModal()" style="position:absolute; top:10px; right:15px; cursor:pointer; font-weight: bold; font-size: 1.2rem;">✕</span>
+            <h3 id="modalItemName" style="color: #5a0f0f; margin-top:0; border-bottom:1px solid #c5a16a; padding-bottom:8px;">Item Details</h3>
+            <p><strong>Type:</strong> <span id="modalItemType">-</span></p>
+            <p><strong>Value:</strong> <span id="modalItemValue">-</span></p>
+            <p><strong>Weight:</strong> <span id="modalItemWeight">-</span> lb</p>
+            <p><strong>Description:</strong></p>
+            <p id="modalItemDesc" style="background:rgba(0,0,0,0.03); padding:10px; border:1px solid #d3c4a9; border-radius:3px; font-style:italic;">-</p>
+            <div style="text-align: right; margin-top: 15px;">
+                <button onclick="window.closePartyItemModal()" style="background: #b89855; color: white; border: none; padding: 6px 15px; border-radius: 3px; font-weight: bold; cursor: pointer;">Close</button>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

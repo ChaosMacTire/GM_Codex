@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Combat Tracker | The Game Master's Codex</title>
+	<link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="css/global.css">
+    <style>
+        .panel { background: var(--bg-parchment); border: 1px solid var(--border-gold); padding: 15px; margin-bottom: 20px; }
+        .tracker-card { margin-bottom: 15px; border-left: 8px solid #ccc; padding: 15px; color: #e0d0c0; }
+        .card-player { background: #2d3b2d; border-left-color: #8fbc8f; }
+        .card-ally { background: #283a45; border-left-color: #87ceeb; }
+        .card-enemy { background: #3d2525; border-left-color: #8b0000; }
+        .hp-bar { height: 12px; background: #222; margin: 10px 0; border: 1px solid #444; }
+        .hp-fill { height: 100%; background: #228b22; }
+        
+        .current-turn { background: #3a3225 !important; border-left-color: #e6c272 !important; border-left-width: 15px !important; }
+        
+        #monster-results { position: absolute; background: var(--bg-parchment); border: 1px solid var(--border-gold); width: calc(100% - 30px); z-index: 1000; color: #222; display: none; max-height: 300px; overflow-y: auto; box-shadow: 0 4px 8px rgba(0,0,0,0.5); }
+        .m-item { padding: 8px; cursor: pointer; display: flex; justify-content: space-between; font-family: 'Georgia', serif; border-bottom: 1px solid #c5a16a; }
+        .m-item:hover { background: rgba(197, 161, 106, 0.4); }
+        
+        .enemy-controls-container { display: grid; grid-template-columns: 1fr 60px 60px 50px; gap: 8px; align-items: center; margin-top: 10px; }
+        #enemy-search, #enemy-qty, #enemy-init { width: 100%; box-sizing: border-box; }
+        .init-input { width: 45px; background: #222; color: #e0d0c0; border: 1px solid #555; text-align: center; }
+
+        /* Master layout wrapping main container and sidebar outside of it */
+        .master-layout {
+            display: flex;
+            gap: 25px;
+            align-items: flex-start;
+            max-width: 1550px;
+            margin: 5px auto 20px auto;
+            padding: 0 10px 0 30px;
+        }
+        .main-tracker-content {
+            flex: 3.5;
+            min-width: 0;
+        }
+        .sidebar-inventory {
+            flex: 1;
+            min-width: 320px;
+            position: sticky;
+            top: 15px;
+            max-height: calc(100vh - 30px);
+            overflow-y: auto;
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body class="parchment-bg">
+    <script>
+        // Campaign scope enforcement
+        if (sessionStorage.getItem('trigger_campaign_switch_clear') === 'true') {
+            document.querySelectorAll('input:not([type="hidden"]), textarea').forEach(el => el.value = '');
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key && !['spells', 'monsters', 'items', 'supabase'].some(term => key.toLowerCase().includes(term))) {
+                    localStorage.removeItem(key);
+                }
+            }
+            sessionStorage.removeItem('trigger_campaign_switch_clear');
+        }
+        
+        const activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        if (!activeCampaignId) {
+            alert("No active campaign selected. Redirecting to home.");
+            window.location.href = 'index.html';
+        }
+    </script>
+
+    <header class="master-header">
+        <h1 class="site-title">THE GAME MASTER'S CODEX</h1>
+        <div class="site-subtitle">C O M B A T &nbsp;•&nbsp; S P E L L S &nbsp;•&nbsp; L O R E &nbsp;•&nbsp; F A T E</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="quests.html">Quests</a>
+            <a href="roster.html">Roster</a>
+            <a href="party.html">Party</a>
+			<a href="whispers.html">Whispers</a>
+            <a href="combat.html" class="active">Combat</a>
+            <a href="spells.html">Spells</a>
+            <a href="monsters.html">Monsters</a>
+            <a href="items.html">Items</a>
+            <a href="stores.html">Stores</a>
+            <a href="plot.html">Plot</a>
+            <a href="world.html">World</a>
+        </nav>
+    </header>
+
+
+    <!-- Master Layout Wrapper placing main content on the left and inventory sidebar on the right outside main container bounds -->
+    <div class="master-layout">
+        
+        <!-- Left Column: Main Container Content -->
+        <main class="container main-tracker-content" style="margin: 0; max-width: none; width: auto;">
+            <h2>Combat Tracker</h2>
+            <div class="panel">
+                <span>Roll:</span>
+                <button onclick="rollDice(4)">d4</button><button onclick="rollDice(6)">d6</button><button onclick="rollDice(8)">d8</button>
+                <button onclick="rollDice(10)">d10</button><button onclick="rollDice(12)">d12</button><button onclick="rollDice(20)">d20</button><button onclick="rollDice(100)">d100</button>
+                <span id="dice-result" style="font-weight:bold; margin-left:10px;">—</span>
+                <button onclick="showAllConditions()" style="float:right;">Conditions</button>
+            </div>
+            
+            <div style="display:flex; justify-content:space-between; margin-bottom: 20px;">
+                <h3>Round: <span id="tracker-round">1</span> | Turn: <span id="tracker-turn-name" style="color: #b89855;">None</span></h3>
+                <div>
+                    <button onclick="nextTurn()">Next Turn</button>
+                    <button onclick="sortInit()">Sort Init</button>
+                    <button onclick="clearAll()" style="background-color: #8b0000; color: white;">Clear All</button>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h4>Active Spells & Timers</h4>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <input type="text" id="spell-input" placeholder="Label" style="flex-grow:1;">
+                    <span>Rounds:</span>
+                    <input type="number" id="spell-timer" style="width:60px;" placeholder="0">
+                    <button onclick="addSpell()">+ Add</button>
+                </div>
+                <div id="spell-list" style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;"></div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="panel">
+                    <h4>Entities (Players & Allies)</h4>
+                    <div id="entity-inputs"></div>
+                </div>
+                <div class="panel" style="position:relative;">
+                    <h4>Enemies</h4>
+                    <div class="enemy-controls-container">
+                        <input type="text" id="enemy-search" placeholder="Search Monsters...">
+                        <input type="number" id="enemy-qty" value="1" min="1" title="Quantity">
+                        <input type="number" id="enemy-init" placeholder="Init" title="Initiative">
+                        <button id="add-enemy-btn" disabled onclick="addEnemy()">Add</button>
+                    </div>
+                    <div id="monster-results"></div>
+                </div>
+            </div>
+
+            <div id="tracker-list"></div>
+            
+            <div class="panel" style="margin-top: 30px;">
+                <h4>Combat Loot Drops</h4>
+                <div id="combat-loot-container">
+                    <p style="color: #666; font-style: italic;">No un-claimed loot drops available.</p>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Column: Independent Sidebar Inventory Outside Main Container -->
+        <aside class="panel sidebar-inventory">
+            <h4 style="margin-top: 0; border-bottom: 1px solid var(--border-gold); padding-bottom: 5px;">Party & Group Inventories</h4>
+            <div id="party-inventory-container">
+                <p style="color: #666; font-style: italic;">Loading inventories...</p>
+            </div>
+        </aside>
+
+    </div>
+
+    <div id="conditionModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:2000; align-items:center; justify-content:center;">
+        <div style="background:#2b2620; border:1px solid #c5a16a; color:#e0d0c0; width:80%; max-width:600px; padding:20px; position:relative; max-height: 80vh; overflow-y: auto;">
+            <span onclick="document.getElementById('conditionModal').style.display='none'" style="position:absolute; top:10px; right:10px; cursor:pointer; font-weight: bold;">Close [X]</span>
+            <h3 id="modalTitle" style="border-bottom:1px solid #c5a16a; padding-bottom:10px; color: #fdf1dc;"></h3>
+            <div id="modalBody" style="font-family: 'Georgia', serif;"></div>
+        </div>
+    </div>
+    
+    <!-- Load Auth first, then Combat as a module to ensure scope accessibility -->
+    <script type="module" src="js/auth.js"></script>
+    <script type="module" src="js/combat.js"></script>
+	<script type="module" src="js/combat-loot-extension.js"></script>
+</body>
+</html>

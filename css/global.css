@@ -1,0 +1,122 @@
+/* File: css/global.css */
+/* Purpose: Premium 'Codex' Theme - Core Layout & Variables */
+
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Georgia&display=swap');
+
+:root {
+    --bg-dark-void: #1c110a;
+    --bg-tab: #2d1c11;
+    --bg-parchment: #f2ebd9;
+    --text-gold: #e2ba64;
+    --text-gold-glow: #ffdf8d;
+    --text-ink: #2a1f18;
+    --text-muted: #8c7355;
+    --border-gold: #c59b43;
+    --border-ink: rgba(42, 31, 24, 0.4);
+    --accent-crimson: #8b0000;
+}
+
+/* Added global border-box to prevent padding from expanding widths */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body { 
+    font-family: 'Bookerly', 'Georgia', serif; 
+    background-color: var(--bg-dark-void); 
+    color: var(--text-ink); 
+    margin: 0; 
+    padding: 0; 
+}
+
+.master-header { text-align: center; padding-top: 2.5rem; }
+
+.site-title { 
+    font-family: 'Cinzel', serif; 
+    color: var(--text-gold); 
+    font-size: 3rem; 
+    font-weight: 600; 
+    letter-spacing: 4px; 
+    margin: 0; 
+}
+
+.site-subtitle { 
+    font-family: 'Cinzel', serif; 
+    color: var(--text-muted); 
+    font-size: 0.85rem; 
+    letter-spacing: 8px; 
+    margin-top: 0.8rem; 
+}
+
+.site-divider { 
+    color: var(--text-gold); 
+    font-size: 0.9rem; 
+    margin-top: 1rem; 
+    letter-spacing: 15px; 
+    opacity: 0.8; 
+}
+
+/* Updated Nav to share width and wrap elegantly */
+nav { 
+    display: flex; 
+    justify-content: center; 
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 4px; 
+    margin: 1.5rem auto 0 auto;
+    max-width: 1200px;
+    width: 100%;
+}
+
+nav a { 
+    font-family: 'Cinzel', serif; 
+    background-color: var(--bg-tab); 
+    color: var(--text-gold); 
+    text-decoration: none; 
+    font-weight: 600; 
+    font-size: 0.9rem; 
+    letter-spacing: 2px; 
+    padding: 10px 20px; 
+    clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 100%, 0 100%); 
+    margin-bottom: -3px; 
+    z-index: 1; 
+}
+
+nav a.active { 
+    background-color: var(--bg-parchment); 
+    color: var(--text-ink); 
+    z-index: 3; 
+}
+
+/* Updated Container to perfectly match the Nav's boundaries */
+.container { 
+    max-width: 1200px; 
+    width: 100%;
+    margin: 0 auto 3rem auto; 
+    background-color: var(--bg-parchment); 
+    border-top: 3px solid var(--border-gold); 
+    padding: 2.5rem; 
+    position: relative; 
+    z-index: 2; 
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6); 
+    min-height: 60vh; 
+}
+
+.page-header { 
+    border-bottom: 2px solid var(--text-ink); 
+    padding-bottom: 5px; 
+    margin-bottom: 4px; 
+}
+
+.page-header h2 { 
+    font-family: 'Cinzel', serif; 
+    font-size: 1.5rem; 
+    letter-spacing: 3px; 
+    color: var(--text-ink); 
+    margin: 0; 
+}
+
+.page-header-underline { 
+    border-bottom: 1px solid var(--text-ink); 
+    margin-bottom: 2rem; 
+}

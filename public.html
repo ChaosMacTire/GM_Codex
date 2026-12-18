@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Player Portal & Bounty Board | The Game Master's Codex</title>
+	<link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="css/global.css">
+    <style>
+        body.bounty-wood-bg {
+            background-color: #2c1d11;
+            background-image: repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(0,0,0,0.15) 40px, rgba(0,0,0,0.15) 80px),
+                              linear-gradient(90deg, #3d2616, #28180d);
+            color: #2b2620;
+            font-family: 'Georgia', serif;
+            margin: 0;
+            padding: 20px;
+        }
+        .portal-container { max-width: 1000px; margin: 20px auto; padding: 10px; width: 100%; box-sizing: border-box; }
+        .panel { 
+            background: #eedecc; 
+            border: 1px solid #b59b7e; 
+            padding: 25px; 
+            border-radius: 4px; 
+            box-shadow: 0 8px 25px rgba(0,0,0,0.6); 
+            margin-bottom: 25px; 
+            background-image: radial-gradient(circle, rgba(255,255,255,0.2) 0%, rgba(0,0,0,0.08) 100%);
+        }
+        .btn-gold { 
+            background: linear-gradient(to bottom right, #d4b583, #9e7b45); 
+            border: 1px solid #6b5028; 
+            color: #1a140d; 
+            padding: 8px 16px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            border-radius: 3px; 
+            text-transform: uppercase; 
+            font-size: 0.75rem; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        .btn-gold:hover { background: #b89855; color: white; }
+        
+        /* Arcade Carousel Character Select Styles */
+        .fighter-carousel-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            max-width: 450px;
+            margin: 0 auto;
+            background: rgba(15, 10, 5, 0.9);
+            border: 3px solid #6b5028;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8), inset 0 0 20px rgba(212, 181, 131, 0.15);
+            color: #f4ebd0;
+            font-family: 'Georgia', serif;
+        }
+        .fighter-header {
+            text-align: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: #f4ebd0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.9);
+            margin-bottom: 10px;
+            width: 100%;
+        }
+        .carousel-stage {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            position: relative;
+            min-height: 420px;
+        }
+        .carousel-arrow {
+            background: rgba(74, 46, 18, 0.8);
+            border: 2px solid #d4b583;
+            color: #f4ebd0;
+            font-size: 1.5rem;
+            padding: 10px 14px;
+            cursor: pointer;
+            border-radius: 50%;
+            transition: all 0.2s ease;
+            z-index: 10;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+        .carousel-arrow:hover {
+            background: #d4b583;
+            color: #1a140d;
+            transform: scale(1.1);
+        }
+        .fighter-display-card {
+            flex-grow: 1;
+            text-align: center;
+            padding: 0 15px;
+        }
+        .fighter-portrait {
+            width: 100%;
+            height: 640px;
+            object-fit: contain;
+            background: #110c08;
+            border: 3px solid #6b5028;
+            border-radius: 8px;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.8);
+        }
+        .fighter-stats-panel {
+            background: rgba(238, 222, 204, 0.15);
+            border: 1px solid #b59b7e;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            text-align: left;
+            backdrop-filter: blur(5px);
+        }
+        .fighter-stat-row {
+            font-size: 1rem;
+            font-weight: bold;
+            color: #f4ebd0;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .fighter-stat-row span {
+            color: #f2d06b;
+        }
+        .btn-arcade-start {
+            background: linear-gradient(to bottom, #3498db, #1d6fa5);
+            border: 2px solid #85c1e9;
+            color: white;
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            padding: 12px;
+            width: 100%;
+            margin-top: 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
+            transition: all 0.2s ease;
+        }
+        .btn-arcade-start:hover {
+            background: linear-gradient(to bottom, #5dade2, #2471a3);
+            transform: scale(1.02);
+            box-shadow: 0 0 20px rgba(52, 152, 219, 0.8);
+        }
+
+        .xp-container { height: 10px; background: #d4c5b2; border-radius: 5px; overflow: hidden; margin-top: 5px; border: 1px solid #a89377; }
+        .xp-bar { height: 100%; background: #9e7b45; transition: width 0.3s ease; }
+        .bounty-board-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+        }
+        .bounty-paper {
+            background: #f4ebd0;
+            background-image: radial-gradient(circle, rgba(255,255,255,0.4) 0%, rgba(180,150,110,0.25) 100%);
+            border: 1px solid #c7b295;
+            padding: 20px 20px 25px 20px;
+            box-shadow: 3px 8px 15px rgba(0,0,0,0.5), inset 0 0 15px rgba(139,105,75,0.15);
+            position: relative;
+            transform: rotate(-1deg);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .bounty-paper:nth-child(even) { transform: rotate(1.5deg); }
+        .bounty-paper:hover {
+            transform: scale(1.02) rotate(0deg);
+            box-shadow: 5px 12px 20px rgba(0,0,0,0.7);
+            z-index: 10;
+        }
+        .bounty-paper::before {
+            content: '';
+            position: absolute;
+            top: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 12px;
+            height: 12px;
+            background: radial-gradient(circle at 35% 35%, #e8d08b, #4a3611);
+            border-radius: 50%;
+            box-shadow: 1px 2px 4px rgba(0,0,0,0.6);
+            z-index: 5;
+        }
+        .bounty-body {
+            font-size: 0.85rem;
+            line-height: 1.4;
+            color: #3b3126;
+            margin-bottom: 15px;
+            flex-grow: 1;
+            white-space: pre-line;
+            font-style: italic;
+        }
+        .countdown-banner {
+            background: rgba(43, 29, 12, 0.85);
+            color: #f4ebd0;
+            border: 1px solid #b59b7e;
+            padding: 10px;
+            text-align: center;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-family: 'Courier New', Courier, monospace;
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+<body class="bounty-wood-bg">
+    <header style="text-align: center; padding: 10px; color: #f4ebd0; text-shadow: 2px 2px 4px rgba(0,0,0,0.8);">
+        <h1 style="margin: 0; font-family: 'Georgia', serif; letter-spacing: 2px;">Three Wyvern's Tavern and Lodging</h1>
+        <div style="font-size: 0.85rem; color: #d4b583; letter-spacing: 3px; text-transform: uppercase;">Quest Board & Player Portal</div>
+    </header>
+
+    <main class="portal-container">
+        <div id="auth-section" class="panel" style="text-align: center; display: none;">
+            <h2 style="color: #4a2e12; margin-top: 0;">Welcome, Adventurer</h2>
+            <p style="color: #554433; margin-bottom: 20px;">Sign in with your Google account to view your character sheet and pin your vote to the tavern bounty board.</p>
+            <button onclick="window.loginWithGoogle()" class="btn-gold" style="padding: 12px 24px; font-size: 0.85rem;">🔐 Sign in with Google</button>
+        </div>
+
+        <div id="select-character-section" class="panel" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #b59b7e; padding-bottom: 10px; margin-bottom: 15px;">
+                <h2 style="margin: 0; color: #4a2e12;">Claim Your Hero</h2>
+                <button onclick="window.logoutUser()" style="background: #8b3a3a; color: white; border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; font-size: 0.75rem;">Sign Out</button>
+            </div>
+            <p style="font-style: italic; color: #554433; font-size: 0.9rem;">Choose your hero from the arena below to bind them securely to your account:</p>
+            <div id="available-characters-list"></div>
+        </div>
+
+        <div id="dashboard-section" style="display: none;">
+            <!-- Confidential GM Whispers Section (Always visible at the top when logged in) -->
+            <div class="panel" id="player-whispers-container" style="display: none; background: #eedecc; border: 2px solid #5a0f0f; text-align: center;">
+                <h3 style="margin-top: 0; color: #4a2e12; border-bottom: 2px solid #b59b7e; padding-bottom: 8px; margin-bottom: 12px; text-align: center;">🕊️ Confidential GM Whispers 🕊️</h3>
+                <div id="player-whispers-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
+            </div>
+
+            <div class="panel">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #b59b7e; padding-bottom: 10px; margin-bottom: 15px;">
+                    <div>
+                        <h2 id="dash-char-name" style="margin: 0; color: #4a2e12;">Character Name</h2>
+                        <span id="dash-char-meta" style="font-size: 0.85rem; color: #735738;">Level 1 Class</span>
+                    </div>
+                    <button onclick="window.unlinkCharacter()" style="background: #6b6b6b; color: white; border: none; padding: 5px 10px; border-radius: 3px; cursor: pointer; font-size: 0.75rem;">Switch Character</button>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 15px;">
+                    <div style="background: rgba(255,255,255,0.4); padding: 10px; border: 1px solid #b59b7e; border-radius: 4px;">
+                        <span style="font-size: 0.7rem; text-transform: uppercase; color: #735738;">Health Status</span>
+                        <div style="font-size: 1.2rem; font-weight: bold; color: #2e7d32;" id="dash-hp">0 / 0 HP</div>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.4); padding: 10px; border: 1px solid #b59b7e; border-radius: 4px;">
+                        <span style="font-size: 0.7rem; text-transform: uppercase; color: #735738;">Armor Class (AC)</span>
+                        <div style="font-size: 1.2rem; font-weight: bold; color: #333;" id="dash-ac">10</div>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.4); padding: 10px; border: 1px solid #b59b7e; border-radius: 4px;">
+                        <span style="font-size: 0.7rem; text-transform: uppercase; color: #735738;">Guild Rank</span>
+                        <div style="font-size: 1.2rem; font-weight: bold; color: #9e7b45;" id="dash-rank">Member</div>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 5px;">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: bold; color: #735738;">
+                        <span id="dash-level-text">Level 1</span>
+                        <span id="dash-xp-text">0 XP</span>
+                    </div>
+                    <div class="xp-container">
+                        <div id="dash-xp-bar" class="xp-bar" style="width: 0%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Last time on D&D Accordion Session Recap Panel -->
+            <div class="panel" id="session-recap-panel" style="text-align: center;">
+                <h3 style="margin-top: 0; color: #4a2e12; border-bottom: 2px solid #b59b7e; padding-bottom: 8px; margin-bottom: 12px; text-align: center;">⚔️    Last time on D&D    🏹</h3>
+                
+                <div class="session-card" style="background: rgba(255,255,255,0.4); border: 1px solid #b59b7e; border-radius: 4px; text-align: left; overflow: hidden;">
+                    <div class="session-header" onclick="window.togglePublicSessionNotes(event, this)" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 15px; cursor: pointer; background: rgba(212, 181, 131, 0.3);">
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <span class="session-num" style="font-weight: bold; color: #4a2e12;" id="recap-session-num">Session ?:</span>
+                            <span class="session-title" style="font-weight: bold; color: #3b3126;" id="recap-session-title">Loading recent session...</span>
+                        </div>
+                        <span style="font-size: 0.8rem; color: #735738;" id="recap-arrow">▼</span>
+                    </div>
+                    <div class="session-body" id="recap-session-body" style="display: none; padding: 15px; border-top: 1px dashed #b59b7e; font-size: 0.9rem; color: #3b3126; line-height: 1.5; font-style: italic; white-space: pre-line;">
+                        Loading recent session notes...
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div style="border-bottom: 2px solid #b59b7e; padding-bottom: 8px; margin-bottom: 15px; text-align: center;">
+                    <h3 style="margin: 0; color: #4a2e12;">📜 Adventure's Guild Quest Board</h3>
+                </div>
+
+                <div id="countdown-banner" class="countdown-banner">
+                    ⏳ Voting Session Ends In: <span id="timer-display" style="font-weight: bold; font-size: 1.1rem; color: #f2d06b;">15:00</span>
+                </div>
+
+                <p style="font-size: 0.85rem; color: #554433; margin-bottom: 15px; font-style: italic;">Pin your vote to a contract below. Votes tally automatically when all active heroes have cast their ballot or when the countdown reaches zero.</p>
+                
+                <div id="bounty-board-container" class="bounty-board-grid">
+                    <p style="color: #554433; font-style: italic;">Pinning contracts to the board...</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+    import { supabaseClient as supabase } from './supabaseClient.js';
+
+    const XP_THRESHOLDS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
+    let timerInterval = null;
+    const VOTING_DURATION_SECONDS = 900;
+    window.currentCarouselIndex = 0;
+    window.cachedAllChars = [];
+    let activeTargetGmId = null;
+
+    window.togglePublicSessionNotes = (e, element) => {
+        const body = document.getElementById('recap-session-body');
+        const arrow = document.getElementById('recap-arrow');
+        if (body) {
+            const isHidden = body.style.display === 'none' || body.style.display === '';
+            body.style.display = isHidden ? 'block' : 'none';
+            if (arrow) arrow.textContent = isHidden ? '▲' : '▼';
+        }
+    };
+
+    function calculateLevel(xp) {
+        for (let i = XP_THRESHOLDS.length - 1; i >= 0; i--) {
+            if (xp >= XP_THRESHOLDS[i]) return i + 1;
+        }
+        return 1;
+    }
+
+    function getXpProgress(xp) {
+        const level = calculateLevel(xp);
+        if (level === 20) return 100;
+        const currentXpBase = XP_THRESHOLDS[level - 1];
+        const nextLevelXp = XP_THRESHOLDS[level];
+        return Math.min(100, Math.max(0, ((xp - currentXpBase) / (nextLevelXp - currentXpBase)) * 100));
+    }
+
+    window.loginWithGoogle = async () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const gmValue = urlParams.get('gm');
+    
+    const redirectUrl = `${window.location.origin}${window.location.pathname}?gm=${gmValue}`;
+
+    const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: redirectUrl }
+    });
+    if (error) alert("Login error: " + error.message);
+};
+    window.logoutUser = async () => {
+        await supabase.auth.signOut();
+        location.reload();
+    };
+
+    window.unlinkCharacter = async () => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        await supabase.from('party').update({ google_uid: null }).eq('google_uid', user.id).eq('gm_user_id', activeTargetGmId);
+        checkPortalState();
+    };
+
+    window.selectCharacter = async (charId) => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const { error } = await supabase.from('party').update({ google_uid: user.id }).eq('id', charId).eq('gm_user_id', activeTargetGmId);
+        if (error) {
+            alert("Error linking character: " + error.message);
+            return;
+        }
+        checkPortalState();
+    };
+
+    window.slideFighter = (direction, totalLength) => {
+        window.currentCarouselIndex = (window.currentCarouselIndex + direction + totalLength) % totalLength;
+        renderFighterCarousel();
+    };
+
+    function renderFighterCarousel() {
+        const charListContainer = document.getElementById('available-characters-list');
+        if (!window.cachedAllChars || window.cachedAllChars.length === 0) {
+            charListContainer.innerHTML = '<p style="color: #554433; text-align: center; font-style: italic;">No heroes have been registered by this GM yet.</p>';
+            return;
+        }
+
+        const allChars = window.cachedAllChars;
+        const idx = window.currentCarouselIndex;
+        const c = allChars[idx];
+        const lvl = calculateLevel(c.current_xp || 0);
+
+        charListContainer.innerHTML = `
+            <div class="fighter-carousel-container">
+                <div class="fighter-header">${c.character_name || 'Unnamed'}</div>
+                <div class="carousel-stage">
+                    <button class="carousel-arrow" onclick="window.slideFighter(-1, ${allChars.length})">&#10094;</button>
+                    <div class="fighter-display-card">
+                        <img src="${c.avatar_url || 'https://placehold.co/300x320?text=Fighter'}" alt="${c.character_name}" class="fighter-portrait" onerror="this.src='https://placehold.co/300x320?text=Fighter'">
+                    </div>
+                    <button class="carousel-arrow" onclick="window.slideFighter(1, ${allChars.length})">&#10095;</button>
+                </div>
+                <div class="fighter-stats-panel" style="width: 100%; box-sizing: border-box;">
+                    <div class="fighter-stat-row">LVL: <span>${lvl}</span></div>
+                    <div class="fighter-stat-row">JOB: <span>${c.class || 'Adventurer'}</span></div>
+                    <div class="fighter-stat-row">RACE: <span>${c.race || 'Unknown'}</span></div>
+                    <button onclick="window.selectCharacter(${c.id})" class="btn-arcade-start">START</button>
+                </div>
+            </div>
+        `;
+    }
+
+    function formatBountyFlavor(q) {
+        return q.ai_flavor || q.description || '';
+    }
+
+    window.castVote = async (questId) => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const { data: partyData } = await supabase.from('party').select('id').eq('google_uid', user.id).eq('gm_user_id', activeTargetGmId).single();
+        if (!partyData) {
+            alert("Character verification failed.");
+            return;
+        }
+
+        const { data: existingVote } = await supabase.from('quest_votes').select('*').eq('voter_id', partyData.id).maybeSingle();
+        if (existingVote) {
+            await supabase.from('quest_votes').update({ quest_id: questId }).eq('voter_id', partyData.id);
+        } else {
+            await supabase.from('quest_votes').insert([{ voter_id: partyData.id, quest_id: questId, gm_user_id: activeTargetGmId }]);
+        }
+
+        alert("Your vote has been pinned to the board!");
+    };
+
+    async function checkVotingProgress(targetGmId) {
+        const { data: players } = await supabase.from('party').select('id').not('google_uid', 'is', null).eq('gm_user_id', targetGmId);
+        const { data: votes } = await supabase.from('quest_votes').select('*').eq('gm_user_id', targetGmId);
+        
+        if (players && votes && players.length > 0) {
+            const uniqueVoters = new Set(votes.map(v => v.voter_id)).size;
+            if (uniqueVoters >= players.length) {
+                if (timerInterval) {
+                    clearInterval(timerInterval);
+                    timerInterval = null;
+                }
+                await tallyVotesAndFinalize(targetGmId);
+            }
+        }
+    }
+
+    async function startVotingTimer(targetGmId) {
+        const { data: setting } = await supabase.from('gm_settings').select('value').eq('key', 'voting_time_remaining').eq('gm_user_id', targetGmId).maybeSingle();
+        let timeLeft = setting && setting.value !== undefined ? parseInt(setting.value, 10) : VOTING_DURATION_SECONDS;
+
+        if (timerInterval) clearInterval(timerInterval);
+
+        timerInterval = setInterval(async () => {
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            const display = document.getElementById('timer-display');
+            if (display) display.innerText = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                await tallyVotesAndFinalize(targetGmId);
+            } else {
+                timeLeft--;
+            }
+        }, 1000);
+    }
+
+    async function tallyVotesAndFinalize(targetGmId) {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+
+        const { data: quests } = await supabase.from('quests').select('*').eq('gm_user_id', targetGmId);
+        const { data: votes } = await supabase.from('quest_votes').select('*').eq('gm_user_id', targetGmId);
+        if (!quests || quests.length === 0) return;
+
+        const counts = {};
+        quests.forEach(q => counts[q.id] = 0);
+        if (votes) votes.forEach(v => { if (counts[v.quest_id] !== undefined) counts[v.quest_id]++; });
+
+        let maxVotes = -1;
+        let winningId = null;
+        Object.entries(counts).forEach(([qId, count]) => {
+            if (count > maxVotes) { maxVotes = count; winningId = qId; }
+        });
+
+        if (winningId) {
+            await supabase.from('quests').update({ status: 'Board' }).eq('gm_user_id', targetGmId).neq('id', winningId);
+            await supabase.from('quests').update({ status: 'Active' }).eq('gm_user_id', targetGmId).eq('id', winningId);
+            await supabase.from('quest_votes').delete().eq('gm_user_id', targetGmId);
+            await supabase.from('gm_settings').upsert([
+                { key: 'voting_enabled', value: 'false', gm_user_id: targetGmId },
+                { key: 'voting_time_remaining', value: '0', gm_user_id: targetGmId }
+            ], { onConflict: 'key,gm_user_id' });
+
+            alert("All active players have voted or time ran out! The winning quest has been activated.");
+            window.location.reload();
+        }
+    }
+
+    async function loadBountyBoard(targetGmId) {
+        const container = document.getElementById('bounty-board-container');
+        const timerBanner = document.getElementById('countdown-banner');
+
+        const { data: setting } = await supabase.from('gm_settings').select('value').eq('key', 'voting_enabled').eq('gm_user_id', targetGmId).maybeSingle();
+        const isVotingOpen = setting ? setting.value === 'true' : false;
+
+        const { data: quests, error } = await supabase.from('quests').select('*').eq('gm_user_id', targetGmId).order('id', { ascending: false });
+        if (error || !quests || quests.length === 0) {
+            container.innerHTML = '<p style="color: #554433; font-style: italic;">No contracts currently pinned to the board.</p>';
+            return;
+        }
+
+        let displayQuests = quests;
+        if (!isVotingOpen) {
+            displayQuests = quests.filter(q => String(q.status).toLowerCase() === 'active');
+            if (displayQuests.length === 0) {
+                container.innerHTML = '<p style="color: #554433; font-style: italic;">Voting has concluded. No contract is currently active.</p>';
+                return;
+            }
+        }
+
+        const sortedQuests = [...displayQuests].sort((a, b) => {
+            const isCustomA = (a.is_custom || !a.template_type) ? 1 : 0;
+            const isCustomB = (b.is_custom || !b.template_type) ? 1 : 0;
+            if (isCustomA !== isCustomB) return isCustomB - isCustomA;
+            return Number(b.id) - Number(a.id);
+        });
+
+        let htmlCards = '';
+        for (const q of sortedQuests) {
+            const flavorText = formatBountyFlavor(q);
+            const isActive = String(q.status).toLowerCase() === 'active';
+            const voteButtonHtml = isVotingOpen ? `
+                <button onclick="window.castVote(${q.id})" class="btn-gold" style="width: 100%; ${isActive ? 'background: #2e7d32; color: white;' : ''}">
+                    ${isActive ? '★ Active Contract' : 'Vote'}
+                </button>` : `
+                <button disabled class="btn-gold" style="width: 100%; background: #2e7d32; color: white; cursor: default;">Active Quest Contract</button>`;
+
+            let rawGold = q.reward_gold || q.rewards || "50 gp";
+            let rawItem = q.reward_item_data?.name || "";
+            let cleanRewardText = rawGold;
+            if (rawItem && rawItem.trim() !== '' && !rawGold.includes(rawItem)) {
+                cleanRewardText = `${rawGold}, ${rawItem}`;
+            }
+            const formattedRewardText = cleanRewardText.startsWith('Reward:') ? cleanRewardText : `Reward: ${cleanRewardText}`;
+
+            htmlCards += `
+                <div class="bounty-paper" style="${isActive ? 'border: 2px solid #2e7d32; background: #e8f0e6;' : ''}">
+                    <div>
+                        <div class="bounty-body">${flavorText}</div>
+                        <div style="font-size: 0.75rem; color: #735738; border-top: 1px dashed #b59b7e; padding-top: 6px; margin-bottom: 12px;">
+                            <strong>${formattedRewardText}</strong>
+                        </div>
+                    </div>
+                    <div>${voteButtonHtml}</div>
+                </div>`;
+        }
+
+        container.innerHTML = htmlCards;
+
+        if (!isVotingOpen) {
+            if (timerBanner) timerBanner.style.display = "none";
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        } else {
+            if (timerBanner) timerBanner.style.display = "block";
+            startVotingTimer(targetGmId);
+        }
+    }
+
+    async function loadPlayerWhispers(playerUserId, campaignId, characterId) {
+        let query = supabase
+            .from('campaign_whispers')
+            .select('*')
+            .eq('campaign_id', campaignId);
+
+        if (characterId) {
+            query = query.or(`player_user_id.eq.${playerUserId},recipient_character_id.eq.${characterId}`);
+        } else {
+            query = query.eq('player_user_id', playerUserId);
+        }
+
+        const { data: whispers, error } = await query.order('created_at', { ascending: false });
+
+        if (error) {
+            console.error("Error fetching private whispers:", error);
+            return;
+        }
+
+        const container = document.getElementById('player-whispers-container');
+        const listEl = document.getElementById('player-whispers-list');
+        if (!container || !listEl) return;
+
+        if (!whispers || whispers.length === 0) {
+            container.style.display = 'none';
+            return;
+        }
+
+        container.style.display = 'block';
+        listEl.innerHTML = whispers.map((w, index) => {
+            const dateStr = new Date(w.created_at).toLocaleString();
+            const accordionId = `whisper-body-${index}`;
+            const arrowId = `whisper-arrow-${index}`;
+            
+            return `
+                <div style="background: rgba(255,255,255,0.4); border: 1px solid #b59b7e; border-radius: 4px; text-align: left; overflow: hidden;">
+                    <div onclick="window.toggleWhisperAccordion('${accordionId}', '${arrowId}')" style="display: flex; align-items: center; justify-content: space-between; padding: 12px 15px; cursor: pointer; background: rgba(212, 181, 131, 0.3);">
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <span style="font-weight: bold; color: #4a2e12;">Whispers and Intrigues:</span>
+                            <span style="font-size: 0.85rem; color: #735738;">${dateStr}</span>
+                        </div>
+                        <span id="${arrowId}" style="font-size: 0.8rem; color: #735738;">▼</span>
+                    </div>
+                    <div id="${accordionId}" style="display: none; padding: 15px; border-top: 1px dashed #b59b7e; font-size: 0.9rem; color: #3b3126; line-height: 1.5; font-style: italic; white-space: pre-line;">
+                        "${w.whisper_text}"
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    window.toggleWhisperAccordion = (bodyId, arrowId) => {
+        const body = document.getElementById(bodyId);
+        const arrow = document.getElementById(arrowId);
+        if (body) {
+            const isHidden = body.style.display === 'none' || body.style.display === '';
+            body.style.display = isHidden ? 'block' : 'none';
+            if (arrow) arrow.textContent = isHidden ? '▲' : '▼';
+        }
+    };
+
+    // UPDATED: Now accepts player identifiers to auto-fetch new whispers seamlessly
+    function setupRealtimeListeners(targetGmId, playerUserId, campaignId, characterId) {
+        supabase.channel('campaign_room_' + targetGmId)
+            .on('broadcast', { event: 'voting_changed' }, (payload) => {
+                window.location.reload();
+            })
+            .subscribe();
+
+        supabase.channel('public_sync_' + targetGmId)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'quests' }, () => {
+                loadBountyBoard(targetGmId);
+            })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'quest_votes' }, () => {
+                checkVotingProgress(targetGmId);
+            })
+            // NEW LISTENER: Instantly updates UI when a new whisper is pushed by the GM
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'campaign_whispers' }, () => {
+                if (playerUserId && campaignId) {
+                    loadPlayerWhispers(playerUserId, campaignId, characterId);
+                }
+            })
+            .subscribe();
+    }
+
+    async function checkPortalState() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const gmUsername = urlParams.get('gm');
+
+        if (!gmUsername) {
+            document.querySelector('.portal-container').innerHTML = `
+                <div class="panel" style="text-align: center;">
+                    <h2 style="color: #a94442;">⚠️ Invalid Portal Link</h2>
+                    <p>No Game Master ID was provided in the URL. Please use the unique link provided by your GM.</p>
+                </div>`;
+            return;
+        }
+
+        const { data: gmProfile, error: gmError } = await supabase
+            .from('gm_profiles')
+            .select('user_id')
+            .eq('username', gmUsername.toLowerCase().trim())
+            .maybeSingle();
+
+        if (gmError || !gmProfile) {
+            document.querySelector('.portal-container').innerHTML = `
+                <div class="panel" style="text-align: center;">
+                    <h2 style="color: #a94442;">⚠️ GM Not Found</h2>
+                    <p>The Game Master username "<strong>${gmUsername}</strong>" does not exist or has not been set up.</p>
+                </div>`;
+            return;
+        }
+
+        const targetGmId = gmProfile.user_id;
+        activeTargetGmId = targetGmId;
+
+        const { data: { session } } = await supabase.auth.getSession();
+        const authSection = document.getElementById('auth-section');
+        const selectCharSection = document.getElementById('select-character-section');
+        const dashboardSection = document.getElementById('dashboard-section');
+
+        if (!session) {
+            authSection.style.display = 'block';
+            selectCharSection.style.display = 'none';
+            dashboardSection.style.display = 'none';
+            return;
+        }
+
+        authSection.style.display = 'none';
+        const user = session.user;
+        
+        const { data: partyData } = await supabase.from('party').select('*').eq('google_uid', user.id).eq('gm_user_id', targetGmId);
+
+        if (partyData && partyData.length > 0) {
+            selectCharSection.style.display = 'none';
+            dashboardSection.style.display = 'block';
+
+            const char = partyData[0];
+            const xp = parseInt(char.current_xp || 0);
+            const level = calculateLevel(xp);
+            const progress = getXpProgress(xp);
+            const nextXp = level < 20 ? XP_THRESHOLDS[level] : 'Max';
+
+            document.getElementById('dash-char-name').innerText = char.character_name || 'Unnamed Hero';
+            document.getElementById('dash-char-meta').innerText = `Level ${level} ${char.class || 'Adventurer'} (${char.race || 'Unknown'})`;
+            document.getElementById('dash-hp').innerText = `${char.current_hp || 0} / ${char.max_hp || 0} HP`;
+            document.getElementById('dash-ac').innerText = char.ac || 10;
+            
+            const { data: rosterData } = await supabase.from('roster').select('guild_rank').eq('party_id', char.id);
+            const rank = rosterData && rosterData.length > 0 ? rosterData[0].guild_rank : 'Member';
+            document.getElementById('dash-rank').innerText = rank;
+
+            document.getElementById('dash-level-text').innerText = `Level ${level}`;
+            document.getElementById('dash-xp-text').innerText = `${xp} / ${nextXp} XP`;
+            document.getElementById('dash-xp-bar').style.width = `${progress}%`;
+
+            const { data: campaignData } = await supabase
+                .from('campaigns')
+                .select('*')
+                .eq('user_id', targetGmId)
+                .order('updated_at', { ascending: false })
+                .limit(1);
+
+            const numEl = document.getElementById('recap-session-num');
+            const titleEl = document.getElementById('recap-session-title');
+            const bodyEl = document.getElementById('recap-session-body');
+
+            if (campaignData && campaignData.length > 0) {
+                const campaign = campaignData[0];
+                const sessions = campaign.session_notes || [];
+                
+                // Fetch whispers using user ID, campaign ID, and character ID
+                await loadPlayerWhispers(user.id, campaign.id, char.id);
+
+                if (sessions.length > 0) {
+                    const sortedSessions = [...sessions].sort((a, b) => parseInt(b.num || 0) - parseInt(a.num || 0));
+                    const latestSession = sortedSessions[0];
+                    
+                    numEl.innerText = `Session ${latestSession.num || '?'}:`;
+                    titleEl.innerText = latestSession.title || 'Untitled Session';
+                    bodyEl.innerText = latestSession.notes || "No notes recorded for this session yet.";
+                } else {
+                    numEl.innerText = "";
+                    titleEl.innerText = "No Sessions Recorded";
+                    bodyEl.innerText = "No session logs have been added to this campaign yet.";
+                }
+                
+                // UPDATED: Initialize listeners with player specific data for targeted refreshes
+                setupRealtimeListeners(targetGmId, user.id, campaign.id, char.id);
+            } else {
+                numEl.innerText = "";
+                titleEl.innerText = "No Campaign Found";
+                bodyEl.innerText = "No campaign data found for this GM.";
+                setupRealtimeListeners(targetGmId, null, null, null); // Fallback
+            }
+
+            await loadBountyBoard(targetGmId);
+            await checkVotingProgress(targetGmId);
+        } else {
+            selectCharSection.style.display = 'block';
+            dashboardSection.style.display = 'none';
+
+            const { data: allChars } = await supabase.from('party').select('*').eq('gm_user_id', targetGmId).order('character_name');
+            window.cachedAllChars = allChars || [];
+            renderFighterCarousel();
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { checkPortalState(); });
+</script>
+</body>
+</html>

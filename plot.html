@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plot | The Game Master's Codex</title>
+	<link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="css/global.css">
+    <style>
+        /* Shared Styles */
+        .accordion-section { border: 1px solid #d3c4a9; margin-bottom: 15px; background: rgba(255, 255, 255, 0.5); }
+        .accordion-header { padding: 10px 15px; background: #e8dcc4; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; text-transform: uppercase; letter-spacing: 2px;}
+        .accordion-content { padding: 15px; display: none; }
+        .accordion-content.active { display: block; }
+        
+        .btn-add { background: #b89855; color: white; border: none; padding: 8px 15px; cursor: pointer; text-transform: uppercase; font-size: 0.8em; float: right; margin-bottom: 10px; }
+        .btn-add:hover { background: #967a42; }
+        .clearfix::after { content: ""; clear: both; display: table; }
+
+        /* Campaign Title Input */
+        .campaign-input-group { display: flex; gap: 10px; margin-top: 10px; }
+        .campaign-input-group input { flex: 1; padding: 10px; font-size: 1.1em; border: 1px solid #ccc; background: #fffbf0; }
+        
+        /* Card Styles for Arcs, Hooks & Outline */
+        .plot-card { background: #fffbf0; border: 1px solid #d3c4a9; padding: 15px; margin-bottom: 10px; position: relative; }
+        .plot-card h4 { margin: 0 0 10px 0; color: var(--accent-crimson); text-transform: uppercase; }
+        .plot-card p { margin: 0; font-size: 0.95em; white-space: pre-wrap; line-height: 1.5; }
+        
+        /* Session Specific Styles */
+        .session-card { border: 1px solid #d3c4a9; margin-bottom: 10px; background: #fffbf0; }
+        .session-header { padding: 12px 15px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: flex-start; background: rgba(232, 220, 196, 0.3); }
+        .session-header:hover { background: rgba(232, 220, 196, 0.6); }
+        .session-num { color: var(--accent-crimson); margin-right: 10px; font-family: 'Cinzel', serif; }
+        .session-title { flex: 1; text-transform: uppercase; letter-spacing: 1px; }
+        .session-body { padding: 15px; display: none; border-top: 1px solid #e8dcc4; white-space: pre-wrap; font-size: 0.95em; line-height: 1.5; }
+        .session-body.active { display: block; }
+        .session-xp { font-weight: bold; color: #b89855; margin-top: 15px; display: block; border-top: 1px dashed #ccc; padding-top: 10px; }
+
+        /* Action Buttons */
+        .action-btns { position: absolute; top: 10px; right: 10px; display: flex; gap: 10px; }
+        .session-header .action-btns { position: relative; top: 0; right: 0; margin-left: auto; }
+        .btn-edit, .btn-delete { cursor: pointer; font-size: 1.1em; opacity: 0.7; }
+        .btn-edit:hover { color: #b89855; opacity: 1; }
+        .btn-delete:hover { color: #cc0000; opacity: 1; }
+
+        /* Modal Styles */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: #f9f4e8; padding: 20px; border: 2px solid #b89855; border-radius: 5px; max-width: 700px; width: 100%; position: relative; }
+        .close-modal { position: absolute; top: 10px; right: 15px; font-size: 1.5em; cursor: pointer; color: #666; }
+        .modal-content input, .modal-content textarea { width: 100%; margin-bottom: 15px; padding: 10px; border: 1px solid #ccc; background: #fffbf0; box-sizing: border-box; }
+        .modal-content textarea { height: 150px; resize: vertical; }
+        
+        /* AI Button */
+        .btn-ai { background: #4285F4; color: white; border: none; padding: 8px 15px; cursor: pointer; font-size: 0.8em; margin-bottom: 15px; display: inline-block; border-radius: 3px; }
+        .btn-ai:hover { background: #3367D6; }
+    </style>
+</head>
+<body class="parchment-bg">
+    <script>
+        // Campaign scope enforcement - runs before page load
+        if (sessionStorage.getItem('trigger_campaign_switch_clear') === 'true') {
+            document.querySelectorAll('input:not([type="hidden"]), textarea').forEach(el => el.value = '');
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key && !['spells', 'monsters', 'items', 'supabase'].some(term => key.toLowerCase().includes(term))) {
+                    localStorage.removeItem(key);
+                }
+            }
+            sessionStorage.removeItem('trigger_campaign_switch_clear');
+        }
+        
+        const activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        if (!activeCampaignId) {
+            alert("No active campaign selected. Redirecting to home.");
+            window.location.href = 'index.html';
+        }
+    </script>
+
+    <header class="master-header">
+        <h1 class="site-title">THE GAME MASTER'S CODEX</h1>
+        <div class="site-subtitle">C O M B A T &nbsp;•&nbsp; S P E L L S &nbsp;•&nbsp; L O R E &nbsp;•&nbsp; F A T E</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="quests.html">Quests</a>
+            <a href="roster.html">Roster</a>
+            <a href="party.html">Party</a>
+			<a href="whispers.html">Whispers</a>
+            <a href="combat.html">Combat</a>
+            <a href="spells.html">Spells</a>
+            <a href="monsters.html">Monsters</a>
+            <a href="items.html">Items</a>
+            <a href="stores.html">Stores</a>
+            <a href="plot.html" class="active">Plot</a>
+            <a href="world.html">World</a>
+        </nav>
+    </header>
+
+
+    <main class="container">
+        <div class="page-header"><h2>Plot Planner</h2></div>
+        <div class="page-header-underline"></div>
+        <!-- Campaign -->
+        <section class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">Campaign <span>▼</span></div>
+            <div class="accordion-content active">
+                <div class="campaign-input-group">
+                    <input type="text" id="campaign_title" placeholder="Enter Campaign Title...">
+                    <button class="btn-add" style="margin: 0;" onclick="saveCampaignTitle()">SAVE</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Story Arcs -->
+        <section class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">Story Arcs <span>▼</span></div>
+            <div class="accordion-content clearfix">
+                <button class="btn-add" onclick="openModal('arcModal')">+ NEW ARC</button>
+                <div id="list_arcs" style="clear: both; margin-top: 10px;"></div>
+            </div>
+        </section>
+
+        <!-- Hooks & Unresolved Threads -->
+        <section class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">Hooks & Unresolved Threads <span>▼</span></div>
+            <div class="accordion-content clearfix">
+                <button class="btn-add" onclick="openModal('hookModal')">+ ADD HOOK</button>
+                <div id="list_hooks" style="clear: both; margin-top: 10px;"></div>
+            </div>
+        </section>
+
+        <!-- Session Notes -->
+        <section class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">Session Notes <span>▼</span></div>
+            <div class="accordion-content clearfix">
+                <button class="btn-add" onclick="openSessionModal()">+ NEW SESSION</button>
+                <div id="list_sessions" style="clear: both; margin-top: 10px;"></div>
+            </div>
+        </section>
+
+        <!-- Next Session Outline (Formatted as a readable card with edit button) -->
+        <section class="accordion-section" id="next-session-container">
+            <div class="accordion-header" onclick="toggleAccordion(this)">Next Session Outline <span>▼</span></div>
+            <div class="accordion-content clearfix">
+                <button class="btn-add" onclick="openOutlineModal()">✎ EDIT OUTLINE</button>
+                <div id="list_outline" style="clear: both; margin-top: 10px;"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Arc Modal -->
+    <div id="arcModal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('arcModal')">✕</span>
+            <h2 style="color: var(--accent-crimson); font-family: 'Cinzel', serif;">Story Arc</h2>
+            <input type="hidden" id="arc_id">
+            <input type="text" id="arc_title" placeholder="Arc Title *">
+            <textarea id="arc_desc" placeholder="Arc Description / Details"></textarea>
+            <button class="btn-add" style="float: none; width: 100%;" onclick="saveEntry('arcs')">SAVE ARC</button>
+        </div>
+    </div>
+
+    <!-- Session Modal -->
+    <div id="sessionModal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('sessionModal')">✕</span>
+            <h2 style="color: var(--accent-crimson); font-family: 'Cinzel', serif;">Session Notes</h2>
+            <input type="hidden" id="session_id">
+            
+            <div style="display: flex; gap: 10px;">
+                <input type="number" id="session_num" placeholder="Session #" style="width: 120px;">
+                <input type="text" id="session_title" placeholder="Session Title *">
+            </div>
+            
+            <textarea id="session_notes" placeholder="Detailed Session Notes..."></textarea>
+            
+            <!-- AI Integration Hook -->
+            <button class="btn-ai" onclick="generateAIXP()">✨ Generate XP via AI</button>
+            <input type="text" id="session_xp" placeholder="Awarded XP (AI or Manual)">
+            
+            <button class="btn-add" style="float: none; width: 100%;" onclick="saveEntry('sessions')">SAVE SESSION</button>
+        </div>
+    </div>
+
+    <!-- Hook Modal -->
+    <div id="hookModal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('hookModal')">✕</span>
+            <h2 style="color: var(--accent-crimson); font-family: 'Cinzel', serif;">Hook / Thread</h2>
+            <input type="hidden" id="hook_id">
+            <textarea id="hook_text" placeholder="Describe the unresolved hook..."></textarea>
+            <button class="btn-add" style="float: none; width: 100%;" onclick="saveEntry('hooks')">SAVE HOOK</button>
+        </div>
+    </div>
+
+    <!-- Next Session Outline Modal -->
+    <div id="outlineModal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('outlineModal')">✕</span>
+            <h2 style="color: var(--accent-crimson); font-family: 'Cinzel', serif;">Next Session Outline</h2>
+            <textarea id="outline_text_input" placeholder="Brainstorm ideas, encounter layouts, or checklists for the next session..."></textarea>
+            <button class="btn-add" style="float: none; width: 100%;" onclick="saveNextSessionOutline()">SAVE OUTLINE</button>
+        </div>
+    </div>
+
+    <!-- Load auth.js first as a module -->
+    <script type="module" src="js/auth.js"></script>
+    <!-- Load plot.js as a module -->
+    <script type="module" src="js/plot.js"></script>
+</body>
+</html>

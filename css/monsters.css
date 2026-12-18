@@ -1,0 +1,18 @@
+/* File: css/monsters.css */
+/* Purpose: Specific layout for the Monster Manual */
+
+.monster-layout { display: grid; grid-template-columns: 300px 5px 1fr; height: 600px; max-width: 1200px; margin: 0 auto; overflow: hidden; }
+.monster-sidebar { display: flex; flex-direction: column; overflow-y: auto; padding-right: 5px; }
+.monster-display { overflow-y: auto; border: 1px solid #c0aa78; }
+.divider-line { background-color: #c0aa78; width: 5px; }
+.monster-list { flex: 1; overflow-y: auto; padding-right: 10px; border-top: 1px solid var(--border-ink); }
+.monster-content-wrapper { max-width: 65%; margin: 0 auto; padding-bottom: 50px; }
+.monster-item { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; }
+.monster-item:hover { background: #f0f0f0; }
+
+#searchInput { margin-bottom: 15px; padding: 10px; border: 1px solid var(--border-ink); }
+#crFilter { margin-bottom: 15px; padding: 8px; background: var(--bg-parchment); border: 1px solid var(--border-ink); cursor: pointer; }
+
+.filter-buttons { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 15px; }
+.filter-buttons button { padding: 4px 8px; background: var(--bg-parchment); border: 1px solid var(--border-ink); cursor: pointer; font-size: 11px; }
+.filter-buttons button:hover { background: #e0d8c3; }

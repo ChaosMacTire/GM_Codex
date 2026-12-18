@@ -1,0 +1,16 @@
+/* File: css/spells.css */
+/* Purpose: Specific layout for the Spell Compendium */
+
+.spell-layout { display: flex; height: 70vh; gap: 20px; }
+.spell-sidebar { width: 300px; display: flex; flex-direction: column; border: 1px solid var(--border-ink); }
+.spell-list { flex: 1; overflow-y: auto; padding-right: 10px; border-top: 1px solid var(--border-ink); display: block; text-align: left; }
+.spell-item { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; }
+.spell-item:hover { background: #f0f0f0; }
+
+.spell-content-wrapper { max-width: 450px; width: 100%; padding: 20px; margin: 0; }
+.spell-display { flex-grow: 1; border: 1px solid var(--border-ink); overflow-y: auto; background: var(--bg-parchment); display: flex; justify-content: flex-start; }
+#spellDisplay { transition: opacity 0.3s ease; }
+
+.level-filters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 10px; }
+.level-filters button { padding: 5px; font-size: 0.8rem; cursor: pointer; background: var(--bg-tab); color: var(--text-gold); border: 1px solid var(--border-gold); }
+.level-filters button:hover { background: var(--border-gold); color: var(--bg-dark-void); }

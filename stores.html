@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Stores | The Game Master's Codex</title>
+	<link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="css/global.css">
+    <link rel="stylesheet" href="css/items.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js" defer></script>
+    <script type="module" src="js/auth.js"></script>
+    <script type="module" src="js/stores.js" defer></script>
+    <style>
+        .stores-layout { display: grid; grid-template-columns: 320px 1px 1fr; gap: 20px; align-items: start; margin-top: 20px; }
+        .store-sidebar { background: var(--bg-parchment, #fffbf0); border: 1px solid var(--border-gold, #d3c4a9); padding: 15px; border-radius: 4px; }
+        .store-divider { background: var(--border-gold, #d3c4a9); width: 1px; height: 100%; min-height: 500px; }
+        .store-display { background: var(--bg-parchment, #fffbf0); border: 1px solid var(--border-gold, #d3c4a9); padding: 20px; border-radius: 4px; min-height: 400px; }
+        .store-btn { display: block; width: 100%; text-align: left; background: transparent; border: none; padding: 10px; cursor: pointer; border-bottom: 1px dashed rgba(184,152,85,0.4); font-family: 'Georgia', serif; font-size: 0.95rem; color: #2b2620; transition: background 0.2s; }
+        .store-btn:hover, .store-btn.active { background: rgba(184,152,85,0.15); font-weight: bold; color: #5a0f0f; }
+        .store-item-card { display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.03); border: 1px solid var(--border-gold, #d3c4a9); padding: 10px; margin-bottom: 8px; border-radius: 4px; }
+        .store-item-name { cursor: pointer; color: #2b2620; transition: color 0.2s; }
+        .store-item-name:hover { color: #5a0f0f; text-decoration: underline; }
+    </style>
+</head>
+<body class="parchment-bg">
+    <script>
+        // Campaign scope enforcement
+        if (sessionStorage.getItem('trigger_campaign_switch_clear') === 'true') {
+            document.querySelectorAll('input:not([type="hidden"]), textarea').forEach(el => el.value = '');
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key && !['spells', 'monsters', 'items', 'supabase'].some(term => key.toLowerCase().includes(term))) {
+                    localStorage.removeItem(key);
+                }
+            }
+            sessionStorage.removeItem('trigger_campaign_switch_clear');
+        }
+        
+        const activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        if (!activeCampaignId) {
+            alert("No active campaign selected. Redirecting to home.");
+            window.location.href = 'index.html';
+        }
+    </script>
+
+    <header class="master-header">
+        <h1 class="site-title">THE GAME MASTER'S CODEX</h1>
+        <div class="site-subtitle">C O M B A T &nbsp;•&nbsp; S P E L L S &nbsp;•&nbsp; L O R E &nbsp;•&nbsp; F A T E</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="quests.html">Quests</a>
+            <a href="roster.html">Roster</a>
+            <a href="party.html">Party</a>
+			<a href="whispers.html">Whispers</a>
+            <a href="combat.html">Combat</a>
+            <a href="spells.html">Spells</a>
+            <a href="monsters.html">Monsters</a>
+            <a href="items.html">Items</a>
+            <a href="stores.html" class="active">Stores</a>
+            <a href="plot.html">Plot</a>
+            <a href="world.html">World</a>
+        </nav>
+    </header>
+
+<main class="container">
+    <div class="page-header">
+        <h2>MERCHANT EMPORIUMS & STORES</h2>
+    </div>
+    
+    <div class="stores-layout">
+        <!-- Sidebar with store categories -->
+        <div class="store-sidebar">
+            <h3 style="margin-top:0; border-bottom:1px solid var(--border-gold); padding-bottom:8px; font-size:1rem;">Establishments</h3>
+            <div id="storeList">
+                <!-- Dynamically populated via JS -->
+            </div>
+        </div>
+
+        <div class="store-divider"></div>
+
+        <!-- Main display area for store inventory generation -->
+        <div class="store-display" id="storeDisplay">
+            <p style="color: #666; font-style: italic;">Select a store from the sidebar to inspect inventory or generate stock.</p>
+        </div>
+    </div>
+</main>
+
+</body>
+</html>

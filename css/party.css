@@ -1,0 +1,76 @@
+.party-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    padding: 20px;
+}
+
+.char-card {
+    background: #e6dfc7; /* Parchment-like background */
+    border: 1px solid #c9b996;
+    padding: 20px;
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #b89855;
+    margin-bottom: 15px;
+}
+
+.stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    margin-bottom: 15px;
+}
+
+.stat-group label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: bold;
+    color: #444;
+    margin-bottom: 4px;
+}
+
+/* Adds the markers */
+.marker-left::before { content: "! "; color: #b89855; }
+.marker-mid::before { content: "@ "; color: #b89855; }
+.marker-right::before { content: "# "; color: #b89855; }
+
+.stat-field {
+    background: #dcd3bd;
+    padding: 8px;
+    border: none;
+    width: 100%;
+}
+
+/* Ensure the overlay covers everything and centers content */
+.modal-overlay {
+    display: none; 
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.7); /* Darker backdrop */
+    z-index: 1000; /* Keeps it on top of everything */
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-overlay.active {
+    display: flex; /* This activates the centering */
+}
+
+/* Style the box inside */
+.modal-content {
+    background: #e6dfc7; /* Parchment color */
+    padding: 25px;
+    border: 2px solid #b89855;
+    width: 350px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}

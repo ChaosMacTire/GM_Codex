@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Item Accoutrement</title>
+	<link rel="icon" type="image/png" href="favicon.png">
+	<link rel="stylesheet" href="css/global.css">
+    <link rel="stylesheet" href="css/items.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js" defer></script>
+	<script type="module" src="js/auth.js"></script>
+    <script type="module" src="js/items.js" defer></script>
+</head>
+<body class="parchment-bg">
+
+    <header class="master-header">
+        <h1 class="site-title">THE GAME MASTER'S CODEX</h1>
+        <div class="site-subtitle">C O M B A T &nbsp;•&nbsp; S P E L L S &nbsp;•&nbsp; L O R E &nbsp;•&nbsp; F A T E</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="quests.html">Quests</a>
+            <a href="roster.html">Roster</a>
+            <a href="party.html">Party</a>
+			<a href="whispers.html">Whispers</a>
+            <a href="combat.html">Combat</a>
+            <a href="spells.html">Spells</a>
+            <a href="monsters.html">Monsters</a>
+            <a href="items.html" class="active">Items</a>
+            <a href="stores.html">Stores</a>
+            <a href="plot.html">Plot</a>
+            <a href="world.html">World</a>
+        </nav>
+    </header>
+
+
+<main class="container">
+    <div class="page-header">
+        <h2>ITEM ACCOUTREMENT</h2>
+    </div>
+    
+    <!-- This replaces monster-layout -->
+    <div class="item-layout"> 
+        
+        <!-- Sidebar for the search and list -->
+        <div class="item-sidebar">
+            <input type="text" id="itemSearchInput" placeholder="Search items...">
+            <select id="rarityFilter">
+			<option value="All">All Rarities</option>
+			<option value="Common">Common</option>
+			<option value="Uncommon">Uncommon</option>
+			<option value="Rare">Rare</option>
+			<option value="Very Rare">Very Rare</option>
+			<option value="Legendary">Legendary</option>
+			<option value="Artifact">Artifact</option>
+		</select>
+            
+            <div id="itemList" class="item-list">
+                <!-- JavaScript injects items here -->
+            </div>
+        </div>
+
+        <!-- The gold divider line -->
+        <div class="item-divider"></div>
+
+        <!-- The main display area -->
+        <div class="item-display" id="itemDisplay">
+            <!-- JavaScript injects item details here -->
+        </div>
+
+    </div>
+</main>
+
+</body>
+</html>

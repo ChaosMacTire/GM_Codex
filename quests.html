@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Quest Board | The Game Master's Codex</title>
+	<link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="css/global.css">
+    <link rel="stylesheet" href="css/items.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="config.js" defer></script>
+    <script type="module" src="js/auth.js"></script>
+    <script type="module" src="js/quests.js" defer></script>
+    <style>
+        /* Removes gap beneath the header/tabs */
+        body.parchment-bg { margin-top: 0; padding-top: 0; }
+        .master-header { margin-bottom: 0; }
+        .container { max-width: 1100px; width: 95%; margin: 10px auto 30px auto; }
+        
+        .board-controls { background: rgba(0,0,0,0.03); border: 1px solid var(--border-gold, #d3c4a9); padding: 20px; border-radius: 4px; margin-bottom: 25px; border-top: 3px solid #b89855; }
+        .control-section-title { font-size: 0.75rem; text-transform: uppercase; color: #887855; font-weight: bold; margin-bottom: 8px; letter-spacing: 0.05em; }
+        .rank-btn-group { display: flex; gap: 8px; margin-bottom: 15px; flex-wrap: wrap; }
+        .rank-btn { width: 38px; height: 38px; background: rgba(255,255,255,0.6); border: 1px solid #d3c4a9; font-weight: bold; cursor: pointer; border-radius: 4px; font-family: 'Georgia', serif; color: #5a0f0f; transition: all 0.2s; }
+        .rank-btn.active, .rank-btn:hover { background: #b89855; color: white; border-color: #967842; }
+        
+        .type-btn-group { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .type-btn { padding: 6px 12px; background: rgba(255,255,255,0.6); border: 1px solid #d3c4a9; font-size: 0.8rem; font-weight: bold; cursor: pointer; border-radius: 4px; font-family: 'Georgia', serif; color: #443; text-transform: uppercase; }
+        .type-btn.active, .type-btn:hover { background: #b89855; color: white; border-color: #967842; }
+
+        .quest-card { background: var(--bg-parchment, #fffbf0); border: 1px solid var(--border-gold, #d3c4a9); padding: 20px; border-radius: 4px; border-top: 3px solid #b89855; position: relative; margin-bottom: 20px; }
+        .quest-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-gold, #d3c4a9); padding-bottom: 10px; margin-bottom: 12px; }
+        .rank-badge { width: 32px; height: 32px; background: #5a0f0f; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; border-radius: 4px; font-size: 0.9rem; flex-shrink: 0; }
+        .quest-status-btn { padding: 4px 10px; font-size: 0.75rem; text-transform: uppercase; border-radius: 3px; font-weight: bold; cursor: pointer; border: 1px solid; }
+        .btn-board { background: #e2e3e5; color: #383d41; border-color: #d6d8db; }
+        .btn-active { background: #fff3cd; color: #856404; border-color: #ffeeba; }
+        
+        .quest-form-group { margin-bottom: 10px; display: flex; flex-direction: column; }
+        .quest-form-group label { font-size: 0.65rem; color: #887855; text-transform: uppercase; margin-bottom: 3px; }
+        .quest-form-group input, .quest-form-group textarea, .quest-form-group select { padding: 6px; background: rgba(255,255,255,0.5); border: 1px solid #d3c4a9; font-size: 0.9rem; font-family: 'Georgia', serif; }
+    </style>
+</head>
+<body class="parchment-bg">
+    <script>
+        // Campaign scope enforcement
+        if (sessionStorage.getItem('trigger_campaign_switch_clear') === 'true') {
+            document.querySelectorAll('input:not([type="hidden"]), textarea').forEach(el => el.value = '');
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key && !['spells', 'monsters', 'items', 'supabase'].some(term => key.toLowerCase().includes(term))) {
+                    localStorage.removeItem(key);
+                }
+            }
+            sessionStorage.removeItem('trigger_campaign_switch_clear');
+        }
+        
+        const activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        if (!activeCampaignId) {
+            alert("No active campaign selected. Redirecting to home.");
+            window.location.href = 'index.html';
+        }
+    </script>
+
+    <header class="master-header">
+        <h1 class="site-title">THE GAME MASTER'S CODEX</h1>
+        <div class="site-subtitle">C O M B A T &nbsp;•&nbsp; S P E L L S &nbsp;•&nbsp; L O R E &nbsp;•&nbsp; F A T E</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="quests.html" class="active">Quests</a>
+            <a href="roster.html">Roster</a>
+            <a href="party.html">Party</a>
+			<a href="whispers.html">Whispers</a>
+            <a href="combat.html">Combat</a>
+            <a href="spells.html">Spells</a>
+            <a href="monsters.html">Monsters</a>
+            <a href="items.html">Items</a>
+            <a href="stores.html">Stores</a>
+            <a href="plot.html">Plot</a>
+            <a href="world.html">World</a>
+        </nav>
+    </header>
+
+<main class="container">
+    <div class="page-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+            <h2>QUEST BOARD</h2>
+            <p style="color: #666; font-style: italic; margin-top: 5px; font-size: 0.9rem;">Generate quests by rank and type, track active contracts (1 at a time), and push rewards to inventory.</p>
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button onclick="window.openPublicViewModal()" style="padding: 8px 12px; cursor: pointer; background: #5a0f0f; color: white; border: none; border-radius: 3px; font-weight: bold; font-size: 0.85rem;">🔗 Public View</button>
+            <button onclick="window.openQuestModal()" style="padding: 8px 15px; cursor: pointer; background: #b89855; color: white; border: none; border-radius: 3px; font-weight: bold; font-size: 0.85rem;">+ Custom Quest</button>
+        </div>
+    </div>
+
+    <!-- Generator & Filter Board Control Box -->
+    <div class="board-controls">
+        <div class="control-section-title">Select Quest Rank</div>
+        <div class="rank-btn-group" id="rankButtonGroup">
+            <button class="rank-btn active" onclick="window.selectRank('F')">F</button>
+            <button class="rank-btn" onclick="window.selectRank('E')">E</button>
+            <button class="rank-btn" onclick="window.selectRank('D')">D</button>
+            <button class="rank-btn" onclick="window.selectRank('C')">C</button>
+            <button class="rank-btn" onclick="window.selectRank('B')">B</button>
+            <button class="rank-btn" onclick="window.selectRank('A')">A</button>
+            <button class="rank-btn" onclick="window.selectRank('S')">S</button>
+            <button class="rank-btn" onclick="window.selectRank('SS')">SS</button>
+        </div>
+
+        <div class="control-section-title">Quest Type Filter</div>
+        <div class="type-btn-group" id="typeButtonGroup">
+            <button class="type-btn active" onclick="window.selectType('Any')">Any (Rank Count)</button>
+            <button class="type-btn" onclick="window.selectType('Fetch')">Fetch</button>
+            <button class="type-btn" onclick="window.selectType('Delivery')">Delivery</button>
+            <button class="type-btn" onclick="window.selectType('Protect/Guard')">Protect/Guard</button>
+            <button class="type-btn" onclick="window.selectType('Destroy/Hunt')">Destroy/Hunt</button>
+            <button class="type-btn" onclick="window.selectType('Investigate')">Investigate</button>
+            <button class="type-btn" onclick="window.selectType('Negotiation')">Negotiation</button>
+        </div>
+
+        <div style="display: flex; gap: 10px; margin-top: 15px;">
+            <button onclick="window.generateGuildBoard()" class="btn-primary" style="flex: 1; padding: 12px; background: #b89855; color: white; border: none; border-radius: 3px; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 0.95rem;">✨ Generate Quests for Rank</button>
+            <button onclick="window.clearQuestBoard()" style="padding: 12px 20px; background: #a94442; color: white; border: none; border-radius: 3px; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 0.95rem;">🗑️ Clear Board</button>
+        </div>
+    </div>
+
+    <div id="questList">
+        <!-- Quests injected via JS -->
+    </div>
+</main>
+
+<!-- Quest Edit/Create Modal -->
+<div id="questModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:2000; align-items:center; justify-content:center;">
+    <div style="background:#fffbf0; border:1px solid #c5a16a; color:#2b2620; width:90%; max-width:550px; padding:20px; position:relative; max-height: 85vh; overflow-y: auto; border-radius: 4px;">
+        <span onclick="window.closeQuestModal()" style="position:absolute; top:10px; right:15px; cursor:pointer; font-weight: bold; font-size: 1.2rem;">✕</span>
+        <h3 id="modalQuestTitle" style="border-bottom:1px solid #c5a16a; padding-bottom:8px; margin-top:0; color: #5a0f0f;">Quest Details</h3>
+        
+        <form id="questForm" onsubmit="window.saveQuest(event)">
+            <input type="hidden" id="questId">
+            <div class="quest-form-group">
+                <label>Quest Title</label>
+                <input type="text" id="questTitle" required placeholder="e.g. The Sunken Citadel">
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="quest-form-group">
+                    <label>Rank</label>
+                    <select id="questRankInput">
+                        <option value="F">Rank F</option>
+                        <option value="E">Rank E</option>
+                        <option value="D">Rank D</option>
+                        <option value="C">Rank C</option>
+                        <option value="B">Rank B</option>
+                        <option value="A">Rank A</option>
+                        <option value="S">Rank S (BBEG)</option>
+                        <option value="SS">Rank SS (Epic)</option>
+                    </select>
+                </div>
+                <div class="quest-form-group">
+                    <label>Type</label>
+                    <select id="questTypeInput">
+                        <option value="Fetch">Fetch</option>
+                        <option value="Delivery">Delivery</option>
+                        <option value="Protect/Guard">Protect/Guard</option>
+                        <option value="Destroy/Hunt">Destroy/Hunt</option>
+                        <option value="Investigate">Investigate</option>
+                        <option value="Negotiation">Negotiation</option>
+                    </select>
+                </div>
+            </div>
+            <div class="quest-form-group">
+                <label>Status</label>
+                <select id="questStatus">
+                    <option value="Board">Quest Board</option>
+                    <option value="Active">Active</option>
+                </select>
+            </div>
+            <div class="quest-form-group">
+                <label>Assigned Adventurers (Roster)</label>
+                <div id="modalRosterCheckboxes" style="display: flex; flex-direction: column; gap: 4px; max-height: 100px; overflow-y: auto; background: rgba(255,255,255,0.5); padding: 5px; border: 1px solid #d3c4a9;">
+                    <!-- Checkboxes injected via JS -->
+                </div>
+            </div>
+            <div class="quest-form-group">
+                <label>Description / Objectives</label>
+                <textarea id="questDesc" rows="3" placeholder="Detail objectives..."></textarea>
+            </div>
+            <div class="quest-form-group">
+                <label>Rewards (Gold, Items)</label>
+                <input type="text" id="questRewards" placeholder="e.g. 100 gp, Herbalism Kit">
+            </div>
+            <div class="quest-form-group">
+                <label>Linked Enemy (For Combat Spawning)</label>
+                <input type="text" id="questEnemy" placeholder="e.g. Goblin">
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px;">
+                <button type="button" onclick="window.closeQuestModal()" style="padding: 6px 12px; background: #887855; color: white; border: none; cursor: pointer; border-radius: 3px;">Cancel</button>
+                <button type="submit" style="padding: 6px 15px; background: #b89855; color: white; border: none; cursor: pointer; border-radius: 3px; font-weight: bold;">Save Quest</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Public View Link Modal -->
+<div id="publicModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); z-index:2000; align-items:center; justify-content:center;">
+    <div style="background:#fffbf0; border:1px solid #c5a16a; color:#2b2620; width:90%; max-width:500px; padding:20px; position:relative; border-radius: 4px; text-align: center;">
+        <span onclick="document.getElementById('publicModal').style.display='none'" style="position:absolute; top:10px; right:15px; cursor:pointer; font-weight: bold; font-size: 1.2rem;">✕</span>
+        <h3 style="color: #5a0f0f; margin-top:0;">Public Adventurer Portal Link</h3>
+        <p style="font-size: 0.9rem; color: #555;">Share this link with your players for front-facing access to character levels, XP, session notes, and available quest contracts.</p>
+        <div style="margin: 15px 0;">
+            <input type="text" id="publicLinkInput" readonly style="width: 100%; padding: 8px; text-align: center; background: #eee; border: 1px solid #ccc; font-weight: bold;">
+        </div>
+        <button onclick="window.copyPublicLink()" style="background: #b89855; color: white; border: none; padding: 8px 16px; border-radius: 3px; font-weight: bold; cursor: pointer;">📋 Copy Link</button>
+    </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>World | The Game Master's Codex</title>
+	<link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="css/global.css">
+    <style>
+        /* Specific World Page Styles */
+        .accordion-section { border: 1px solid #d3c4a9; margin-bottom: 15px; background: rgba(255, 255, 255, 0.5); }
+        .accordion-header { padding: 10px 15px; background: #e8dcc4; font-weight: bold; cursor: pointer; display: flex; justify-content: space-between; text-transform: uppercase; letter-spacing: 2px;}
+        .accordion-content { padding: 15px; display: none; }
+        .accordion-content.active { display: block; }
+        
+        .form-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+        .form-grid input { flex: 1; min-width: 150px; padding: 8px; border: 1px solid #ccc; background: #fffbf0; }
+        .btn-add { background: #b89855; color: white; border: none; padding: 8px 15px; cursor: pointer; text-transform: uppercase; font-size: 0.8em; }
+        .btn-add:hover { background: #967a42; }
+        
+        .entry-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #e8dcc4; font-size: 0.9em; }
+        .entry-row span { flex: 1; }
+        .entry-link { color: #b89855; text-decoration: underline; cursor: pointer; font-weight: bold; }
+        .delete-btn { color: #cc0000; cursor: pointer; font-weight: bold; flex: 0 !important; text-align: right; margin-left: 10px; }
+
+        /* Modal Styles */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: #f9f4e8; padding: 20px; border: 2px solid #b89855; border-radius: 5px; max-width: 600px; width: 100%; max-height: 80vh; overflow-y: auto; position: relative; }
+        .close-modal { position: absolute; top: 10px; right: 15px; font-size: 1.5em; cursor: pointer; color: #666; }
+        
+        /* Renown Table */
+        .renown-table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        .renown-table th, .renown-table td { border: 1px solid #d3c4a9; padding: 8px; text-align: left; font-size: 0.9em; }
+        .renown-table th { background: #e8dcc4; }
+    </style>
+</head>
+<body class="parchment-bg">
+    <script>
+        // Campaign scope enforcement - runs before page load
+        if (sessionStorage.getItem('trigger_campaign_switch_clear') === 'true') {
+            document.querySelectorAll('input:not([type="hidden"]), textarea').forEach(el => el.value = '');
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+                const key = localStorage.key(i);
+                if (key && !['spells', 'monsters', 'items', 'supabase'].some(term => key.toLowerCase().includes(term))) {
+                    localStorage.removeItem(key);
+                }
+            }
+            sessionStorage.removeItem('trigger_campaign_switch_clear');
+        }
+        
+        const activeCampaignId = sessionStorage.getItem('active_campaign_id');
+        if (!activeCampaignId) {
+            alert("No active campaign selected. Redirecting to home.");
+            window.location.href = 'index.html';
+        }
+    </script>
+
+    <header class="master-header">
+        <h1 class="site-title">THE GAME MASTER'S CODEX</h1>
+        <div class="site-subtitle">C O M B A T &nbsp;•&nbsp; S P E L L S &nbsp;•&nbsp; L O R E &nbsp;•&nbsp; F A T E</div>
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="quests.html">Quests</a>
+            <a href="roster.html">Roster</a>
+            <a href="party.html">Party</a>
+			<a href="whispers.html">Whispers</a>
+            <a href="combat.html">Combat</a>
+            <a href="spells.html">Spells</a>
+            <a href="monsters.html">Monsters</a>
+            <a href="items.html">Items</a>
+            <a href="stores.html">Stores</a>
+            <a href="plot.html">Plot</a>
+            <a href="world.html" class="active">World</a>
+        </nav>
+    </header>
+
+
+    <main class="container">
+	    <div class="page-header"><h2>World Builder</h2></div>
+        <div class="page-header-underline"></div>
+        <!-- Cities & Towns -->
+        <section class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">Cities & Towns <span>▼</span></div>
+            <div class="accordion-content">
+                <div class="form-grid">
+                    <input type="text" id="city_name" placeholder="City Name *">
+                    <input type="text" id="city_location" placeholder="General Location">
+                    <input type="text" id="city_reputation" placeholder="Reputation Level (e.g., Local Hero)">
+                </div>
+                <button class="btn-add" onclick="addEntry('cities')">+ ADD CITY</button>
+                <div id="list_cities" style="margin-top: 15px;"></div>
+            </div>
+        </section>
+
+        <!-- NPCs -->
+        <section class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">NPCs <span>▼</span></div>
+            <div class="accordion-content">
+                <div class="form-grid">
+                    <input type="text" id="npc_name" placeholder="Name *">
+                    <input type="text" id="npc_race" placeholder="Race">
+                    <input type="text" id="npc_age" placeholder="Age">
+                    <input type="text" id="npc_gender" placeholder="Gender">
+                </div>
+                <div class="form-grid">
+                    <input type="text" id="npc_appearance" placeholder="Appearance">
+                    <input type="text" id="npc_voice" placeholder="Voice / mannerisms">
+                    <input type="text" id="npc_notes" placeholder="Notes / promises">
+                </div>
+                <button class="btn-add" onclick="addEntry('npcs')">+ ADD NPC</button>
+                <div id="list_npcs" style="margin-top: 15px;"></div>
+            </div>
+        </section>
+
+        <!-- Organizations -->
+        <section class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">Organizations <span>▼</span></div>
+            <div class="accordion-content">
+                <div class="form-grid">
+                    <input type="text" id="org_name" placeholder="Name *">
+                    <input type="text" id="org_type" placeholder="Type (e.g. Cult, Order...)">
+                    <input type="text" id="org_leader" placeholder="Leader">
+                    <input type="text" id="org_notes" placeholder="Notes">
+                </div>
+                <button class="btn-add" onclick="addEntry('orgs')">+ ADD ORGANIZATION</button>
+                <div id="list_orgs" style="margin-top: 15px;"></div>
+            </div>
+        </section>
+
+        <!-- Guilds -->
+        <section class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">Guilds <span>▼</span></div>
+            <div class="accordion-content">
+                <div class="form-grid">
+                    <input type="text" id="guild_name" placeholder="Guild Name *">
+                    <input type="text" id="guild_rank" placeholder="Party Rank / Standing">
+                    <input type="text" id="guild_notes" placeholder="Notes">
+                </div>
+                <button class="btn-add" onclick="addEntry('guilds')">+ ADD GUILD</button>
+                <div id="list_guilds" style="margin-top: 15px;"></div>
+            </div>
+        </section>
+
+        <!-- Allies -->
+        <section class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">Allies <span>▼</span></div>
+            <div class="accordion-content">
+                <div class="form-grid">
+                    <input type="text" id="ally_name" placeholder="Ally Name *">
+                    <input type="text" id="ally_location" placeholder="Location">
+                    <input type="text" id="ally_notes" placeholder="Notes">
+                </div>
+                <button class="btn-add" onclick="addEntry('allies')">+ ADD ALLY</button>
+                <div id="list_allies" style="margin-top: 15px;"></div>
+            </div>
+        </section>
+
+        <!-- Enemies -->
+        <section class="accordion-section">
+            <div class="accordion-header" onclick="toggleAccordion(this)">Enemies <span>▼</span></div>
+            <div class="accordion-content">
+                <div class="form-grid">
+                    <input type="text" id="enemy_name" placeholder="Enemy name *">
+                    <input type="text" id="enemy_notes" placeholder="Notes">
+                </div>
+                <button class="btn-add" onclick="addEntry('enemies')">+ ADD ENEMY</button>
+                <div id="list_enemies" style="margin-top: 15px;"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Renown Modal -->
+    <div id="renownModal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('renownModal')">✕</span>
+            <h2 style="color: var(--accent-crimson); font-family: 'Cinzel', serif;">Renown Scale</h2>
+            <p style="font-size: 0.9em; font-style: italic;">Players start at 0 Renown (Strangers) and earn or lose points based on their actions.</p>
+            
+            <table class="renown-table">
+                <thead><tr><th>Tier</th><th>Title</th><th>Perks / Penalties</th></tr></thead>
+                <tbody>
+                    <tr><td>-10 or lower</td><td>Enemy of the State</td><td>Bounty on heads. Guards attack on sight.</td></tr>
+                    <tr><td>-9 to -1</td><td>Suspicious/Infamous</td><td>Merchants inflate prices by 20%. Guard surveillance is high.</td></tr>
+                    <tr><td>0 to 3</td><td>Stranger/Newcomer</td><td>Standard interaction. No special favors.</td></tr>
+                    <tr><td>4 to 10</td><td>Known Citizen</td><td>10% discount at shops. Access to minor officials.</td></tr>
+                    <tr><td>11 to 25</td><td>Local Hero</td><td>20% discount. Free modest lodging. Direct mayoral access.</td></tr>
+                    <tr><td>26+</td><td>Champion of the City</td><td>Free wealthy lodging. Free spellcasting (up to 5th). Guard assistance.</td></tr>
+                </tbody>
+            </table>
+
+            <table class="renown-table">
+                <thead><tr><th>Player Action</th><th>Renown Change</th></tr></thead>
+                <tbody>
+                    <tr><td>Defeating a monster terrorizing the city</td><td>+3 to +5</td></tr>
+                    <tr><td>Donating significant gold or magic items to local temples</td><td>+2</td></tr>
+                    <tr><td>Solving a minor local crime (e.g., catching a thief)</td><td>+1</td></tr>
+                    <tr><td>Caught committing a minor crime (e.g., brawling, petty theft)</td><td>-1 to -2</td></tr>
+                    <tr><td>Failing a high-profile quest or letting a villain escape</td><td>-3</td></tr>
+                    <tr><td>Committing high treason, murder, or massive property destruction</td><td>-5 to -10</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Ally Statblock Modal -->
+    <div id="allyModal" class="modal-overlay">
+        <div class="modal-content">
+            <span class="close-modal" onclick="closeModal('allyModal')">✕</span>
+            <h2 id="allyModalName" style="color: var(--accent-crimson); font-family: 'Cinzel', serif;">Ally Statblock</h2>
+            <input type="hidden" id="allyModalId">
+            
+            <div class="form-grid" style="margin-top: 15px;">
+                <input type="number" id="ally_ac" placeholder="AC">
+                <input type="number" id="ally_hp" placeholder="HP">
+                <input type="text" id="ally_speed" placeholder="Speed (e.g. 30ft)">
+            </div>
+            <div class="form-grid">
+                <input type="number" id="ally_str" placeholder="STR">
+                <input type="number" id="ally_dex" placeholder="DEX">
+                <input type="number" id="ally_con" placeholder="CON">
+                <input type="number" id="ally_int" placeholder="INT">
+                <input type="number" id="ally_wis" placeholder="WIS">
+                <input type="number" id="ally_cha" placeholder="CHA">
+            </div>
+            <div class="form-grid">
+                <input type="text" id="ally_attacks" placeholder="Attacks / Actions" style="flex: 100%;">
+            </div>
+            <button class="btn-add" onclick="saveAllyStatblock()" style="width: 100%; margin-top: 10px;">SAVE STATBLOCK</button>
+        </div>
+    </div>
+
+    <script type="module" src="js/world.js" defer></script>
+	<script type="module" src="js/auth.js"></script>
+</body>
+</html>
