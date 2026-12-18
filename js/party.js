@@ -246,14 +246,20 @@ window.updateCharCurrency = async (entityId, coinType, val) => {
 
 const createField = (char, index, label, key, span, type = 'text', alwaysEditable = false) => {
     const isLocked = char.isSaved && !alwaysEditable;
-    const value = char[key] ?? '';
+    const rawValue = char[key] ?? '';
+    const escapedValue = String(rawValue).replace(/"/g, '&quot;');
+    const displayValue = rawValue !== ''
+        ? String(rawValue).replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        : '<span style="color:#a89f91; font-style:italic;">—</span>';
+
     const content = isLocked
-        ? `<div style="background: rgba(0,0,0,0.05); padding: 4px 8px; min-height: 28px; border: 1px solid transparent; width: 100%; box-sizing: border-box; font-size: 0.85rem; color: #111;">${value !== '' ? value : '<span style="color:#a89f91; font-style:italic;">—</span>'}</div>`
-        : `<input type="${type}" value="${value}" onchange="window.updateChar(${index}, '${key}', this.value)" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.7); border: 1px solid #d3c4a9; padding: 4px 6px; font-size: 0.85rem;">`;
+        ? `<div style="background: rgba(0,0,0,0.05); padding: 4px 8px; min-height: 28px; border: 1px solid transparent; width: 100%; box-sizing: border-box; font-size: 0.85rem; color: #111;">${displayValue}</div>`
+        : `<input type="${type}" value="${escapedValue}" onchange="window.updateChar(${index}, '${key}', this.value)" style="width: 100%; box-sizing: border-box; background: rgba(255,255,255,0.7); border: 1px solid #d3c4a9; padding: 4px 6px; font-size: 0.85rem;">`;
 
     return `
         <div class="${span}" style="display:flex; flex-direction:column;">
-            <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase; margin-bottom: 2px;">${label}</label>${content}
+            <label style="font-size: 0.65rem; color: #887855; text-transform: uppercase; margin-bottom: 2px;">${label}</label>
+            ${content}
         </div>
     `;
 };
